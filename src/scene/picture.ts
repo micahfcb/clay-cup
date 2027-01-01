@@ -31,7 +31,7 @@ function plaque(name: string): Mesh {
 }
 
 export async function draw(renderer: WebGLRenderer, shared: Shared, white: Texture, subject: Subject, size: number, classic = false, ball?: Ball): Promise<string> {
-  const scene = new Scene(), camera = new PerspectiveCamera(16, 1, 2, 140), free: (() => void)[] = []; let cut: Vector3[] | null = null, /** Hidden in a second picture, so that heads may stick out over the far edge of the cut. */ alone: Object3D[] = [], light = STUDIO, baked = white, field: [number, number, number, number] = [-50, -50, 100, 100]
+  const scene = new Scene(), camera = new PerspectiveCamera(16, 1, 'board' in subject ? 2 : 0.5, 140), free: (() => void)[] = []; let cut: Vector3[] | null = null, /** Hidden in a second picture, so that heads may stick out over the far edge of the cut. */ alone: Object3D[] = [], light = STUDIO, baked = white, field: [number, number, number, number] = [-50, -50, 100, 100]
   const see = (r: number, mid: number, pitch: number) => { const d = r / Math.sin((8 * Math.PI) / 180), a = (pitch * Math.PI) / 180; camera.position.set(0, mid + Math.sin(a) * d, Math.cos(a) * d); camera.lookAt(0, mid, 0) }
   /** Moves the camera until the board and every head are in the picture, and fill it. */
   const whole = (h: number[], things: [Vector3, { radius: number; height: number }][]) => {
