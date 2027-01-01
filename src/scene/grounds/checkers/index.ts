@@ -3,9 +3,7 @@ import { Group, Mesh } from 'three'
 import { asset, loadTexture } from '../../assets.ts'
 import { geometry, loadMeshes } from '../../geometry.ts'
 import type { Ground, Pieces, Shared } from '../../ground.ts'
-import { bright } from '../../kit.ts'
-import { dim, mixed } from '../../mesh.ts'
-import { disc, DISC } from '../../pieces/disc.ts'
+import { disc, DISC, discEmblem } from '../../pieces/disc.ts'
 import { clay, type Light } from '../../shade.ts'
 import { COURT } from './layout.ts'
 
@@ -15,8 +13,7 @@ export const light: Light = {
 }
 export const pieces: Pieces = {
   kinds: ['man', 'king'], careless: 0.16,
-  // A tone of the main colour itself, so that the top stays one field.
-  emblem: (kit) => (bright(kit.a) > 0.3 ? mixed(dim(kit.a, 0.5), kit.mark, 0.25) : mixed(dim(kit.a, 1.6), [0.5, 0.5, 0.5], 0.015)),
+  emblem: discEmblem,
   body: (kind) => ({ radius: DISC.radius, height: kind === 'king' ? DISC.king : DISC.height }),
   model: (kind, seat, kit, fine) => geometry(disc(seat, kit, kind === 'king', fine), true),
 }

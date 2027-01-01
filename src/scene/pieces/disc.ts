@@ -6,11 +6,14 @@
  */
 import type { Seat } from '../../contract.ts'
 import { emblemAt } from '../emblems.ts'
-import type { Colors } from '../kit.ts'
-import { ball, dim, linear, Mesh, tube, type Look, type V3 } from '../mesh.ts'
+import { bright, type Colors } from '../kit.ts'
+import { ball, dim, linear, Mesh, mixed, tube, type Look, type V3 } from '../mesh.ts'
 
 const TAU = Math.PI * 2
 export const DISC = { radius: 0.39, height: 0.33, king: 0.5 }
+
+/** A tone of the main colour itself, so that the top stays one field. */
+export const discEmblem = (kit: Colors): V3 => (bright(kit.a) > 0.3 ? mixed(dim(kit.a, 0.5), kit.mark, 0.25) : mixed(dim(kit.a, 1.6), [0.5, 0.5, 0.5], 0.015))
 
 /** Radius of the outline at an angle, 1 at the widest place. */
 function outline(seat: Seat, a: number): number {

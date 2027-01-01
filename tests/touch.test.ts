@@ -31,7 +31,7 @@ function table(id: 'chess' | 'checkers', [width, height]: readonly [number, numb
   const touch = createTouch(camera, () => ({ ground, cast, match, view: match.view, flip: false, width, height }), () => {}), wait = () => { for (let i = 0; i < 12; i++) cast.step(1 / 60, () => false) }
   const pixel = (x: number, z: number, y = 0): Point => { const p = new Vector3(x, y, z).project(camera); return [(p.x * 0.5 + 0.5) * width, (0.5 - p.y * 0.5) * height] }
   return {
-    match, pixel, width, height, held: () => match.view.pieces.find((p) => p.id === match.view.held)?.cell ?? null, moves: () => moves, where: (c: Cell) => ground.at(c, new Vector3()),
+    cast, match, pixel, width, height, held: () => match.view.pieces.find((p) => p.id === match.view.held)?.cell ?? null, moves: () => moves, where: (c: Cell) => ground.at(c, new Vector3()),
     press([x, y]: Point, ...way: Point[]) { touch.on.down(x, y, true); wait(); let end: Point = [x, y], far = false; for (end of way) { far ||= Math.hypot(end[0] - x, end[1] - y) > 11; touch.on.move(...end, far); wait() } touch.on.up(...end, far); wait() },
   }
 }
@@ -76,4 +76,10 @@ test('a drag plays where the piece is let go, also when it was taken by its head
       t.press(a, ...steps, ...(far ? [] : [...steps].reverse().concat([a]))); assert.equal(t.moves(), far ? 1 : 0, `${screen} ${high} ${far}`); if (last !== null) assert.ok(t.match.view.last.includes(last), `${screen} ${high} ${far}: ${t.match.view.last}`); else assert.equal(t.held(), null)
     }
   }
+})
+
+test('while the last pieces land, a tap on a piece counts and a tap on a target does not play', () => {
+  const t = table('chess', SCREENS[0]), slow = () => t.cast.line.add(0, 30, { run() {} }), pawn = t.where(52), ahead = t.where(44)
+  slow(); t.press(t.pixel(pawn.x, pawn.z)); assert.equal(t.held(), 52)
+  slow(); t.press(t.pixel(ahead.x, ahead.z)); assert.equal(t.moves(), 0); assert.equal(t.held(), 52)
 })

@@ -54,8 +54,8 @@ const wall = new Mesh()
 { const up = (x, y, z) => { const t = 7; return [x + key[0] / key[1] * t, y + t, z + key[2] / key[1] * t] }; for (const o of [-10.5, 0]) { for (const x of [-4.3, -1.5, 1.4, 4.4]) veil.add(tube([up(o + x + 1.9, 0, -7.4), up(o + x - .6, 0, 3.6)], x === -4.3 || x === 4.4 ? .3 : .09, 4, clay('#ffffff'))); for (const [z, r] of [[-5.4, .09], [-1.9, .09], [1.1, .09], [3.8, .45]]) veil.add(tube([up(o - 5, 0, z), up(o + 5, 0, z)], r, 4, clay('#ffffff'))) }
   for (const x of [-16.5, -5.3, 6.2]) veil.place(block(1.3, .1, 16, .02, clay('#ffffff')), up(x, 0, 0)); veil.place(block(30, .1, 3, .02, clay('#ffffff')), up(-5, 0, -8.4)); veil.place(block(30, .1, 4, .02, clay('#ffffff')), up(-5, 0, 6)) }
 
-/* Discs are drawn by the game. Here they only throw shade. */
-const stand = new Mesh(); for (const [, at, , , king] of WORKSHOP.discs) stand.place(turned([[0, 0], [.39, 0], [.39, king ? .5 : .33], [0, king ? .5 : .33]], 24, clay('#ffffff')), at)
+/* Discs are drawn by the game. Here they only throw shade. Not the last one: it hops, and its shade would stay on the table. */
+const stand = new Mesh(); for (const [, at, , , king] of WORKSHOP.discs.slice(0, -1)) stand.place(turned([[0, 0], [.39, 0], [.39, king ? .5 : .33], [0, king ? .5 : .33]], 24, clay('#ffffff')), at)
 const o = { key, wide: .03, suns: fast ? 12 : 32, skies: fast ? 20 : 64, far: 5 }
 { const all = new Mesh().add(things).add(wall).add(stand).add(veil).add(table); for (const m of [things, wall]) { const { sun, sky } = await bake(all, m.pos, m.nor, { ...o, lift: .012 }); for (let i = 0; i < m.points; i++) { m.surf[i * 4] *= .12 + .88 * sky[i]; m.surf[i * 4 + 1] = sun[i] } } }
 {

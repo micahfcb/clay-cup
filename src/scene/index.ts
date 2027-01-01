@@ -236,6 +236,6 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   // A change of a setting is seen at once.
   Object.defineProperty(stage, 'settings', { enumerable: true, get: () => live, set: (v: Stage['settings']) => Object.assign(live, v) })
   const live = new Proxy(settings, { set(o, k, v) { if (o[k as keyof typeof o] === v) return true; Reflect.set(o, k, v); if (k === 'quality') { quality.want(v); if (ground && quality.fine !== fine && !view?.busy) build(sides); resize() } if (k === 'ball' && ground && !view?.busy) build(sides); if (k === 'flip' && ground) { ground.dress?.(sides.map(colors), settings.flip); if (view) show(view, true) }; wake(); return true } })
-  if (import.meta.env.DEV) Object.assign(window, { __stage: stage, __scene: { renderer, get cast() { return cast }, get view() { return view }, camera } })
+  if (import.meta.env.DEV) Object.assign(window, { __stage: stage, __scene: { renderer, scene, get cast() { return cast }, get view() { return view }, camera } })
   resize(); return stage
 }

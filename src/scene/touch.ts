@@ -101,8 +101,13 @@ export function createTouch(camera: PerspectiveCamera, world: () => World | null
     down(x, y, finger) {
       if (!open()) return
       const { cast, view, match } = w; press = { cell: null, grabbed: false, finger, rushed: false, held: null, from: null, left: false }
-      if (cast.line.busy || view.busy) { press.rushed = true; cast.rush(); wake(); if (view.lesson?.state === 'show') match.tap(touched(x, y).cell); return }
-      const hit = touched(x, y), cell = hit.cell, held = own(); press.cell = cell
+      const hit = touched(x, y)
+      if (cast.line.busy || view.busy) {
+        cast.rush(); wake(); if (view.lesson?.state === 'show') { press.rushed = true; match.tap(hit.cell); return }
+        // The last pieces still land, but it is the player's turn: a touch on what can move already counts. Anything else only hurries the picture.
+        if (view.busy || hit.cell === null || !view.from.includes(hit.cell) || targets().includes(hit.cell)) { press.rushed = true; return }
+      }
+      const cell = hit.cell, held = own(); press.cell = cell
       press.held = hit.p && held && reach(held, hit.p) < 0.5 ? held.cell : null; press.from = floorAt(x, y, w.ground.lift ?? LIFT)?.clone() ?? null
       if (cell !== null && view.mode !== 'help' && !view.explain && !targets().includes(cell)) press.grabbed = match.grab(cell)
       wake()

@@ -6,7 +6,7 @@ import { held12 } from './clock.ts'
 import { geometry, loadMeshes } from './geometry.ts'
 import type { Shared } from './ground.ts'
 import { colors } from './kit.ts'
-import { disc, DISC } from './pieces/disc.ts'
+import { disc, DISC, discEmblem } from './pieces/disc.ts'
 import type { Shades } from './quads.ts'
 import { clay, type Field, type Light } from './shade.ts'
 import { actor, createTroupe } from './troupe.ts'
@@ -19,7 +19,7 @@ export async function createWorkshop(shared: Shared): Promise<Workshop> {
   const [meshes, baked] = await Promise.all([loadMeshes(asset('models/workshop.bin')), loadTexture('textures/workshop.webp', { sharp: 4, down: true })])
   const root = new Group(), table = clay({ kind: 'floor', relief: shared.clay, rough: [0.55, 0.5] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [1, 0.55] }), plaster = clay({ kind: 'scenery', relief: shared.clay, rough: [0.3, 0.2] }); root.add(new Mesh(meshes[0], table), new Mesh(meshes[1], things), new Mesh(meshes[2], plaster))
   // One set per club. Every second disc is eight-sided, as in a match.
-  const names = [...new Set(WORKSHOP.discs.map((d) => d[0]))], troupe = createTroupe({ kinds: ['man', 'king'], careless: 0, body: () => DISC, model: (kind, i, kit) => geometry(disc((i % 2) as Seat, kit, kind === 'king', 1), true) }, names.map((club) => colors({ club, away: false })), shared, 1, 2)
+  const names = [...new Set(WORKSHOP.discs.map((d) => d[0]))], troupe = createTroupe({ kinds: ['man', 'king'], careless: 0, body: () => DISC, emblem: discEmblem, model: (kind, i, kit) => geometry(disc((i % 2) as Seat, kit, kind === 'king', 1), true) }, names.map((club) => colors({ club, away: false })), shared, 1, 2)
   const actors = WORKSHOP.discs.map(([club, at, yaw, tilt, king], i) => { const a = actor(king ? 'king' : 'man', names.indexOf(club) as Seat, i * 1.7); a.pos.set(...at); a.yaw = yaw; a.lean = [0, tilt]; return a }); root.add(troupe.root); troupe.draw(actors)
   const star = actors[actors.length - 1], home = star.pos.clone(), turn = star.yaw; let time = 0, high = 0
   return {
@@ -34,7 +34,7 @@ export async function createWorkshop(shared: Shared): Promise<Workshop> {
       if (k > 0 && k < 1) { star.pos.y = 0.85 * 4 * k * (1 - k); star.yaw = turn + k * Math.PI * 2; star.flat = 1.08 } else if (k >= 1 && k < 1.3) star.flat = [0.72, 1.1, 0.95][Math.min(2, Math.floor((k - 1) / 0.11))]
       high = star.pos.y; troupe.draw(actors); return 'slow'
     },
-    shade(s) { for (const a of actors) { const b = a === star ? DISC.king : DISC.height; if (a.pos.y < 0.05 || a === star) s.put(a.pos.x, a.pos.z, DISC.radius, a === star ? high : 0, b, a === star ? 1 : 0.55, 0.05) } },
+    shade(s) { for (const a of actors) { const b = a === star ? DISC.king : DISC.height; if (a.pos.y < 0.05 || a === star) s.put(a.pos.x, a.pos.z, DISC.radius, a === star ? high : 0, b, a === star ? 1 - 0.5 * Math.min(high, 1) : 0.55, 0.05) } },
     dispose() { for (const g of meshes) g.dispose(); baked.dispose(); table.dispose(); things.dispose(); plaster.dispose(); troupe.dispose(); root.clear() },
   }
 }

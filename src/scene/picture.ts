@@ -31,8 +31,14 @@ function plaque(name: string): Mesh {
 }
 
 export async function draw(renderer: WebGLRenderer, shared: Shared, white: Texture, subject: Subject, size: number, classic = false, ball?: Ball): Promise<string> {
-  const scene = new Scene(), camera = new PerspectiveCamera(16, 1, 0.5, 60), free: (() => void)[] = []; let cut: Vector3[] | null = null, /** Hidden in a second picture, so that heads may stick out over the far edge of the cut. */ alone: Object3D[] = [], light = STUDIO, baked = white, field: [number, number, number, number] = [-50, -50, 100, 100]
+  const scene = new Scene(), camera = new PerspectiveCamera(16, 1, 2, 140), free: (() => void)[] = []; let cut: Vector3[] | null = null, /** Hidden in a second picture, so that heads may stick out over the far edge of the cut. */ alone: Object3D[] = [], light = STUDIO, baked = white, field: [number, number, number, number] = [-50, -50, 100, 100]
   const see = (r: number, mid: number, pitch: number) => { const d = r / Math.sin((8 * Math.PI) / 180), a = (pitch * Math.PI) / 180; camera.position.set(0, mid + Math.sin(a) * d, Math.cos(a) * d); camera.lookAt(0, mid, 0) }
+  /** Moves the camera until the board and every head are in the picture, and fill it. */
+  const whole = (h: number[], things: [Vector3, { radius: number; height: number }][]) => {
+    const points = [[-h[0], 0, -h[1]], [h[0], 0, -h[1]], [h[0], -0.16, h[1]], [-h[0], -0.16, h[1]]].map((p) => new Vector3(...(p as [number, number, number]))); for (const [p, b] of things) for (const x of [-b.radius, b.radius]) points.push(new Vector3(p.x + x, p.y + b.height * 1.06, p.z - 0.1))
+    const way = camera.getWorldDirection(new Vector3()), up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), q = new Vector3(); let d = camera.position.length()
+    for (let i = 0; i < 12; i++) { camera.updateMatrixWorld(); let low = 9, high = -9, side = 0; for (const p of points) { q.copy(p).project(camera); low = Math.min(low, q.y); high = Math.max(high, q.y); side = Math.max(side, Math.abs(q.x)) } const most = Math.max(side, (high - low) / 2) / 0.97; camera.position.addScaledVector(up, ((high + low) / 2) * d * Math.tan((8 * Math.PI) / 180)).addScaledVector(way, d * (1 - most)); d *= most }
+  }
   /** A lesson: the camera goes to the cells that matter, with a clay arrow for the move. Filled to the edge. */
   const near = (g: Ground, all: Piece[], path: Cell[]) => {
     const s = g.standing, spot = (c: Cell) => { const v = g.at(c, new Vector3()); if (s) { v.y += s.up; v.z = s.z } return v }, stops = path.map(spot), high = (v: Vector3) => (s ? -v.y : v.z)
@@ -51,11 +57,12 @@ export async function draw(renderer: WebGLRenderer, shared: Shared, white: Textu
   }
   if ('board' in subject) {
     const place = await loadGround(subject.board, classic), g = await place.open(shared); g.pieces = place.pieces
-    const kits = subject.sides.map(colors), troupe = createTroupe(g.pieces, kits, shared, 0.6, 64, ball), shades = createShades(104), all: Piece[] = subject.pieces ?? g.show.map((s, i) => ({ id: i, ...s })); g.dress?.(kits, false)
+    // The start position names the seats that play. More sides would put pieces of one club on the home of another.
+    const seats = subject.pieces ? subject.sides.length : 1 + Math.max(1, ...g.show.map((s) => s.seat ?? 0)), kits = subject.sides.slice(0, seats).map(colors), troupe = createTroupe(g.pieces, kits, shared, 0.6, 64, ball), shades = createShades(104), all: Piece[] = subject.pieces ?? g.show.map((s, i) => ({ id: i, ...s })); g.dress?.(kits, false)
     const actors = all.map((s) => { const o = poseOf(g, s, all, false), a = actor(s.kind, s.seat ?? g.owner?.(s) ?? 0, s.id * 1.37), b = g.pieces.body(s.kind); a.pos.copy(o.pos); a.yaw = o.yaw; a.lean = o.lean; a.size = o.size; const floor = g.under(o.pos.x, o.pos.z); if (!g.standing || o.pos.y < floor + 0.3) shades.put(a.pos.x, a.pos.z, (b.shade ?? b.radius) * o.size, a.pos.y - floor, b.height * o.size, 1, floor, b.box && [b.box[0] * o.size, b.box[1] * o.size, o.yaw]); return a })
     troupe.draw(actors); shades.done(); scene.add(g.root, troupe.root, shades.mesh); light = { ...g.light, grade: [g.light.grade[0], g.light.grade[1], 0, g.light.grade[3]] }; baked = g.baked; field = g.field; free.push(() => { troupe.dispose(); shades.dispose(); g.dispose() })
     if (subject.pieces) near(g, all, subject.arrow ?? []); else {
-    const h = g.frame.half.map((x) => x + 0.05); if (g.outline) fit(camera, { ...g.frame, fill: 0.94, shift: 0 }, 1); else { const tall = Math.max(0, ...g.show.map((s) => g.pieces.body(s.kind).height)), extra = tall > 0.6 ? tall * 0.3 : 0; see(h[0] + extra, extra, 52); if (extra) alone = [g.root, shades.mesh] } camera.updateMatrixWorld(); camera.updateProjectionMatrix()
+    const h = g.frame.half.map((x) => x + 0.05); if (g.outline) fit(camera, { ...g.frame, fill: 0.94, shift: 0 }, 1); else { const tall = Math.max(0, ...g.show.map((s) => g.pieces.body(s.kind).height)), extra = tall > 0.6 ? tall * 0.3 : 0; see(h[0] + extra, extra, 52); if (extra) alone = [g.root, shades.mesh]; whole(h, actors.map((a) => [a.pos, g.pieces.body(a.kind)])) } camera.updateMatrixWorld(); camera.updateProjectionMatrix()
     cut = (g.outline?.map(([x, y, z]) => [x, z, y]) ?? [[-h[0], -h[1], 0.03], [h[0], -h[1], 0.03], [h[0], h[1], 0.03], [h[0], h[1], -0.16], [-h[0], h[1], -0.16], [-h[0], h[1], 0.03]]).map(([x, z, y]) => new Vector3(x, y, z).project(camera))
     }
   } else {
