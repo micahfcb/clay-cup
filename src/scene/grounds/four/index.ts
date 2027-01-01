@@ -7,10 +7,10 @@ import { clay, type Light } from '../../shade.ts'
 import { football } from './ball.ts'
 import { GOAL, middle } from './layout.ts'
 
-/** White light from the mast on the left, violet evening around it. */
+/** White light from the mast on the left, a calm evening around it. The frame of the lanes is a pale middle tone between the two sides. */
 export const light: Light = {
-  key: GOAL.key, keyColor: [2.7, 2.42, 1.95], sky: [0.26, 0.31, 0.74], bounce: [0.24, 0.2, 0.3], front: [0.15, 0.14, 0.23], rim: [0.75, 0.62, 0.7], haze: [0.26, 0.24, 0.5],
-  shadeTint: [0.94, 0.95, 1.14], lightTint: [1.03, 1, 0.95], grade: [1.1, 1.08, 0.36, 0.7],
+  key: GOAL.key, keyColor: [2.6, 2.4, 2.05], sky: [0.34, 0.37, 0.56], bounce: [0.26, 0.23, 0.25], front: [0.24, 0.23, 0.26], rim: [0.4, 0.38, 0.42], haze: [0.24, 0.25, 0.36],
+  shadeTint: [0.96, 0.97, 1.08], lightTint: [1.03, 1, 0.95], grade: [1.1, 1.08, 0.36, 0.7],
 }
 /**
  * The goal stands upright, so the camera stands low. At 12 degrees a hole is 98% as high as it is wide, and the edge of the
@@ -19,7 +19,7 @@ export const light: Light = {
 export const PITCH = 12
 export const pieces: Pieces = {
   kinds: ['ball'], careless: 0, body: () => ({ radius: GOAL.ball, height: GOAL.ball * 2 }),
-  model: (_kind, seat, kit, fine) => geometry(football(GOAL.ball, seat, kit, fine, { tilt: 0.16, nest: true }), true),
+  model: (_kind, seat, kit, fine) => geometry(football(GOAL.ball, seat, kit, fine, { tilt: 0.82, nest: true }), true),
 }
 export async function open(shared: Shared): Promise<Ground> {
   const [meshes, map] = await Promise.all([loadMeshes(asset('models/four.bin')), loadTexture('textures/four.webp', { sharp: 4, down: true })])

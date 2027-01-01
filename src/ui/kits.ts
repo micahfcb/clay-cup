@@ -1,4 +1,4 @@
-/** Which kit each side wears: if two kits are hard to tell apart, the second side changes into the away kit. */
+/** Which kit each side wears. */
 import { club, type Kit } from '../clubs.ts'
 import type { Side } from '../contract.ts'
 
@@ -14,12 +14,18 @@ const far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a
 /** 0 is the same, about 0.1 is hard to tell apart on a small screen. The top of a piece shows the main colour, so that counts most. */
 export const apart = (x: Kit, y: Kit) => 0.7 * far(lab(x.a), lab(y.a)) + 0.3 * far(blend(x), blend(y))
 
+/** How far apart two kits are from light to dark. That is what the eye reads first, also in a small picture. */
+export const contrast = (x: Kit, y: Kit) => Math.abs(lab(x.a)[0] - lab(y.a)[0])
+export const ENOUGH = 0.26
+const worn = (s: Side) => club(s.club)[s.away ? 'away' : 'home']
+
+/** The first side keeps its home kit. Two sides are always one light and one dark. Three or four are as far apart as their kits allow. */
 export function dress(clubs: string[]): Side[] {
   const sides: Side[] = []
   for (const id of clubs) {
-    const near = (away: boolean) => Math.min(9, ...sides.map((s) => apart(club(id)[away ? 'away' : 'home'], club(s.club)[s.away ? 'away' : 'home'])))
-    const same = sides.some((s) => s.club === id)
-    sides.push({ club: id, away: same || (near(false) < 0.18 && near(true) > near(false)) })
+    const score = (away: boolean) => Math.min(9, ...sides.map((s) => { const k = club(id)[away ? 'away' : 'home'], l = contrast(k, worn(s)); return clubs.length === 2 ? Math.min(l, ENOUGH) : apart(k, worn(s)) }))
+    const same = sides.some((s) => s.club === id), home = score(false), enough = clubs.length === 2 ? ENOUGH : 0.18
+    sides.push({ club: id, away: same || (home < enough && score(true) > home) })
   }
   return sides
 }

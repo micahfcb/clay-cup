@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CLUBS } from '../src/clubs.ts'
-import { apart, dress } from '../src/ui/kits.ts'
+import { apart, contrast, dress } from '../src/ui/kits.ts'
 import { clean } from '../src/ui/memory.ts'
 import { LINES } from '../src/ui/lines.ts'
 import { GAME_NAMES, line } from '../src/ui/words.ts'
@@ -38,4 +38,8 @@ test('every key of a lesson has words, and a line has at most four', async () =>
     for (const k of [e.name, e.rule, ...(e.now ?? []).map((n) => n.rule)]) assert.notEqual(line(id, k), k, `${id}: ${k}`)
     for (const [k, [text, voice]] of Object.entries(LINES[id]!)) { assert.ok(text.split(' ').length <= 4, `${id} ${k}: ${text}`); assert.ok(voice.length > 3) }
   }
+})
+
+test('two sides are always one light and one dark', () => {
+  for (const a of CLUBS) for (const b of CLUBS) { const [x, y] = dress([a.id, b.id]).map((s) => { const c = CLUBS.find((k) => k.id === s.club)!; return s.away ? c.away : c.home }); assert.ok(contrast(x, y) > 0.21, `${a.id} and ${b.id}`) }
 })
