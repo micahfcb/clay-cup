@@ -1,4 +1,4 @@
-/** Chess in a small stadium: a mowed pitch, goals, two benches for captured pieces, and low stands in late sun. */
+/** Chess in a small stadium: a mowed pitch, two goals, two benches for captured pieces, and low stands. All of it is calmer than the pieces. */
 import { Group, Mesh } from 'three'
 import type { Seat } from '../../../contract.ts'
 import { asset, loadTexture } from '../../assets.ts'
@@ -14,13 +14,14 @@ const ROW = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'r
 
 export async function open(shared: Shared): Promise<Ground> {
   const [meshes, baked, grass] = await Promise.all([loadMeshes(asset('models/chess/stadium.bin')), loadTexture('textures/chess/stadium.webp', { sharp: 4, down: true }), loadTexture('textures/chess/grass.webp', { repeat: true, sharp: 4 })])
-  const root = new Group(), floor = clay({ kind: 'floor', relief: grass, rough: [1, 1] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.9, 0.5] })
+  const root = new Group(), floor = clay({ kind: 'floor', relief: grass, rough: [0.4, 0.35] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.5, 0.3] })
   root.add(new Mesh(meshes[0], floor), new Mesh(meshes[1], things))
   for (const m of root.children) { m.matrixAutoUpdate = false; m.frustumCulled = false }
   const b = STADIUM.bench, top = STADIUM.floor + b.tall, onBench = (x: number, z: number) => Math.abs(x - b.x) < b.deep / 2 && b.z.some((mid) => Math.abs(z - mid) < b.long / 2)
   return {
     id: 'chess', root, light, baked, field: STADIUM.field, floors: [floor], pieces: players, size: 0.5, full: 16,
-    frame: { half: [STADIUM.half, STADIUM.half], top: 0.42, pitch: 57, fill: 0.92, angle: 11, shift: -0.02 },
+    lift: 0.14,
+    frame: { half: [STADIUM.half, STADIUM.half], top: 0.42, pitch: 63, fill: 0.92, angle: 11, shift: -0.02 },
     cells: Array.from({ length: 64 }, (_, i) => i),
     show: [0, 1].flatMap((seat) => [...ROW.map((kind, x) => ({ kind, seat: seat as Seat, cell: seat ? x : 56 + x })), ...ROW.map((_, x) => ({ kind: 'pawn', seat: seat as Seat, cell: seat ? 8 + x : 48 + x }))]),
     at: (cell, out) => out.set((cell % 8) - 3.5, 0, (cell >> 3) - 3.5),

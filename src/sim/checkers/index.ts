@@ -235,9 +235,14 @@ function explain(s: State, cell: Cell | null): Explain {
   const p = cell === null ? 0 : s.board[cell]
   if (!p) return { name: 'board', rule: 'goal', moves: [], ...(now && { now }) }
   const moves = movesOf(s, seatOf(p)).filter((m) => m.path[0] === cell)
+  // A piece that cannot move now still shows how it goes.
+  const pattern = moves.length ? [] : [...STEP.subarray(cell! * 4 + firstDir(p), cell! * 4 + endDir(p))].filter((c) => c >= 0)
   return {
     name: isKing(p) ? 'king' : 'man', rule: isKing(p) ? 'kingMoves' : 'manMoves',
-    moves: moves.map((m) => (m.take.length ? { path: m.path, capture: m.take } : { path: m.path })),
+    moves: [
+      ...moves.map((m) => (m.take.length ? { path: m.path, capture: m.take } : { path: m.path })),
+      ...pattern.map((c) => ({ path: [cell!, c], faint: true })),
+    ],
     ...(now && seatOf(p) === s.turn && { now }),
   }
 }

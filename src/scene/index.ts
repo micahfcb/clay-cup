@@ -76,7 +76,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     marks.clear(); let alive = false; const lit = new Set<Cell>(), ring = (kind: number, c: Cell, power = 1) => { if (ground!.shines?.(c)) lit.add(c); else mark(kind, c, power) }
     if (view && ground && cast) {
       const quiet = !view.busy && !view.explain
-      if (quiet) for (const c of view.last) mark(MARK.last, c, 0.9)
+      // Not after a board was cleared for the next round.
+      if (quiet && view.last.some((c) => cast!.on(c))) for (const c of view.last) mark(MARK.last, c, 1)
       if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
       else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : view.nudge ? 1 + 0.16 * Math.abs(Math.sin(cast.time * 3)) : 1); alive = view.to.length > 0 }
       else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) { ring(MARK.from, c, ground.glow ?? 1); if (view.nudge) lit.add(c) }

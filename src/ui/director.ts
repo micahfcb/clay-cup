@@ -12,7 +12,7 @@ import { loadGame } from '../sim/index.ts'
 import { createStore } from '../store.js'
 import { dress } from './kits.ts'
 import { clean, FRESH, SETUP, type Memory, type Setup, type Team } from './memory.ts'
-import { ROUND_NAMES, said } from './words.ts'
+import { line, ROUND_NAMES, said } from './words.ts'
 
 export type Screen = 'title' | 'shelf' | 'setup' | 'lessons' | 'play' | 'cups' | 'way' | 'lift'
 /** The games on the shelf. In development, `?games=checkers,chess` shows others. */
@@ -189,7 +189,7 @@ class Director {
     this.set({ view, ...(view.mode !== 'over' && this.now.ended ? { ended: false } : {}) })
     if (this.now.loading !== null) return
     if (old?.mode === 'over' && view.mode === 'play') { this.stage?.look('play'); this.cue('whistleStart') }
-    if (view.hint && !old?.hint && !view.lesson) { this.cue('hint'); this.say(view.hint.why, true) }
+    if (view.hint && !old?.hint && (!view.lesson || view.lesson.free)) { this.cue('hint'); this.say(view.hint.why, true) }
     // Help closes the alert for a moment. When it comes back for the same move, it is not said again.
     const alert = view.lesson ? null : view.alert
     if (!alert) { if (this.now.alarm && view.mode !== 'help') this.set({ alarm: null }) }
@@ -197,7 +197,9 @@ class Director {
       const check = alert.rule === 'check'
       if (check || this.reminded++ < 2) { this.set({ alarm: alert.rule }); if (check) this.cue('warn'); this.say(alert.rule, true) }
     }
-    if (view.warning && !old?.warning) { this.cue('warn'); this.say('lookOut', true) }
+    // Another turn for the same side: said aloud, because two people on one device would pass it on.
+    if (view.extra && !old?.extra && view.mode !== 'help') { this.cue('turn'); if (view.seats[view.turn].player === 'person') this.sound.say(`${line(view.game, view.extra.rule)}!`) }
+    if (view.warning && !old?.warning) { this.cue('warn'); this.say(view.warning.why === 'stalemate' ? 'drawAhead' : 'lookOut', true) }
     if (view.choose && !old?.choose) { this.cue('crowdOoh'); this.say('promoteAsk', true) }
     if (view.mode === 'help') {
       if (old?.mode !== 'help') { this.cue('help'); if (!view.explain) this.say('tapPiece', true) }

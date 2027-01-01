@@ -178,6 +178,10 @@ export const ludo: Game<LudoState, LudoMove> & Hooks<LudoState, LudoMove> = {
   },
   lessons,
   think,
+  extra(s, m) {
+    const next = apply(s, m)
+    return won(next) < 0 && next.turn === s.turn && !next.dice && next.rolls > 0 ? { rule: 'rollAgain', cells: [DICE] } : null
+  },
   why(s, m) {
     if (m.do === 'roll') return s.rolls ? 'rollAgain' : 'mustRoll'
     const from = s.at[s.turn][m.runner], to = goal(from, s.dice)

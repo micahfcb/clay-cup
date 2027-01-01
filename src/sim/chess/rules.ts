@@ -152,6 +152,24 @@ function waysOut(all: number[], attackers: number[]): Now {
   ]
 }
 
+const STRAIGHT = [[-1, 0], [0, 1], [1, 0], [0, -1]], SLANTED = [[-1, -1], [-1, 1], [1, 1], [1, -1]]
+/** How a piece goes on an empty board. */
+function pattern(kind: Kind, cell: Cell, seat: Seat): Cell[][] {
+  const row = cell >> 3, col = cell & 7
+  const inside = (r: number, c: number) => r >= 0 && r < 8 && c >= 0 && c < 8
+  if (kind === 'knight') return [[-2, -1], [-2, 1], [-1, 2], [1, 2], [2, 1], [2, -1], [1, -2], [-1, -2]]
+    .filter(([r, c]) => inside(row + r, col + c)).map(([r, c]) => bend(cell, cell + r * 8 + c))
+  const on = seat ? 1 : -1, home = seat ? 1 : 6
+  const ways = kind === 'pawn' ? [[on, 0]] : [...(kind === 'bishop' ? [] : STRAIGHT), ...(kind === 'rook' ? [] : SLANTED)]
+  const most = kind === 'king' ? 1 : kind === 'pawn' ? (row === home ? 2 : 1) : 7
+  return ways.flatMap(([r, c]) => { let n = 0; while (n < most && inside(row + r * (n + 1), col + c * (n + 1))) n++; return n ? [[cell, cell + (r * 8 + c) * n]] : [] })
+}
+/** The way of a knight, as the rule says it: two squares, then one to the side. */
+function bend(from: Cell, to: Cell): Cell[] {
+  const rows = (to >> 3) - (from >> 3), cols = (to & 7) - (from & 7)
+  return [from, Math.abs(rows) === 2 ? from + rows * 8 : from + cols, to]
+}
+
 export function explain(s: State, cell: Cell | null): Explain {
   const kind = cell === null ? undefined : kindAt(s, cell)
   const turn = kind ? seatOf(s.board[cell!]) : s.turn
@@ -185,7 +203,11 @@ export function explain(s: State, cell: Cell | null): Explain {
   return {
     name: kind ?? 'chess',
     rule: kind ? `${kind}Rule` : s.goal === 'cross' ? 'goalCross' : 'goal',
-    moves: shown.map(m => { const taken = takes(s, m); return { path: [m.from, m.to], ...(taken >= 0 && { capture: [taken] }) } }),
+    moves: [
+      ...shown.map(m => { const taken = takes(s, m); return { path: kind === 'knight' ? bend(m.from, m.to) : [m.from, m.to], ...(taken >= 0 && { capture: [taken] }) } }),
+      // A piece that cannot move now still shows how it goes.
+      ...(kind && !shown.length ? pattern(kind, cell!, turn).map(path => ({ path, faint: true })) : []),
+    ],
     ...(now.length && { now }),
   }
 }

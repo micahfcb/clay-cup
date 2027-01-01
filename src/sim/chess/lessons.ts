@@ -14,6 +14,9 @@ const lesson = (id: string, tasks: Task[], match?: State): Lesson<State, Move> =
 const pawnsOnly = place('8/2ppp3/8/8/8/8/P1PPP3/8', { goal: 'cross' })
 const castling = (castle: number) => free('4k3/pppppppp/8/8/8/8/PPPPPPPP/R3K2R', { castle })
 
+/** The enemy's pawn goes two steps first. */
+const rush = (rows: string, move: Move) => { const start = free(rows, { turn: 1 }); return { before: { start, move }, start: apply(start, move) } }
+
 export const lessons: Lesson<State, Move>[] = [
   lesson('pawn', [
     { start: free('8/8/8/8/8/8/3P4/8'), show: go(51, 35) },
@@ -70,10 +73,10 @@ export const lessons: Lesson<State, Move>[] = [
     { start: free('2r1r3/3P4/8/8/8/8/8/8'), show: { ...go(11, 2), promote: 'queen' }, good: (s, m) => !!m.promote && takes(s, m) },
   ]),
   lesson('enPassant', [
-    { start: free('8/8/8/3Pp3/8/8/8/8', { ep: 20 }), show: go(27, 20), good: by('enPassant') },
-    { start: free('8/8/8/2pP4/8/8/8/8', { ep: 18 }), show: go(27, 18), good: by('enPassant') },
+    { ...rush('8/4p3/8/3P4/8/8/8/8', go(12, 28)), show: go(27, 20), good: by('enPassant') },
+    { ...rush('8/2p5/8/3P4/8/8/8/8', go(10, 26)), show: go(27, 18), good: by('enPassant') },
   ]),
   lesson('match', [
     { start: place('3k4/8/8/2q5/8/4B3/8/4K3'), show: go(44, 26), good: takes },
-  ], place('3rk3/3ppp2/8/8/8/8/3PPP2/R2QK2R', { castle: 3 })),
+  ], place('1r4k1/p4pp1/8/8/3N4/8/3Q1PPP/R5K1')),
 ]

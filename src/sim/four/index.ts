@@ -100,7 +100,9 @@ const lessons: Lesson<FourState, FourMove>[] = [
     { start: picture('.....x.', '..o..x.', '.oo..x.'), good: safe },
   ] },
   { id: 'two', title: 'twoTitle', say: 'twoSay', tasks: [
-    { start: picture('..xx...', '..oo...'), show: { col: 4 }, good: (s, m) => wins(apply(s, m), 0).length >= 2 && safe(s, m) },
+    { start: picture('..xx...', '..oo...'), show: { col: 4 }, good: (s, m) => wins(apply(s, m), 0).length >= 2 && safe(s, m),
+      // The other side blocks one line, and the other line wins.
+      then: (s) => wins(s, 0).slice(0, 2).map((c) => ({ col: c % 7 })) },
   ] },
   { id: 'match', title: 'matchTitle', say: 'matchSay', tasks: [], match: picture('...o...', '..xox..') },
 ]

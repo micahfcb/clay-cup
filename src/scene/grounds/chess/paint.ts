@@ -9,8 +9,8 @@ import { dim, linear, Mesh, mixed, RELIEF, type V3 } from '../../mesh.ts'
 import { ZONE } from './zones.ts'
 
 /** Colours along a number that runs over the lump: `cuts` are the places where the next colour starts. */
-type Bands = { along(u: number, v: number): number; cuts: number[]; colors: V3[]; /** u runs around the lump and starts again at 1. */ round?: boolean }
-type Paint = { c: V3 | Bands; gloss: number; metal?: number }
+export type Bands = { along(u: number, v: number): number; cuts: number[]; colors: V3[]; /** u runs around the lump and starts again at 1. */ round?: boolean }
+export type Paint = { c: V3 | Bands; gloss: number; metal?: number }
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const same = (k: Colors) => k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02)

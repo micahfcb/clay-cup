@@ -61,6 +61,9 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .bar.is-main:active::before { border-image-source: url("/ui/main-down.webp"); }
 .bar.big { --h: calc(var(--key) * 1.28); font-size: calc(var(--h) * .36); min-width: calc(var(--h) * 2.7); }
 .bar .word { padding-top: .06em; }
+/* A plain field under the nine parts of a slab, so that no line shows between them at a broken pixel ratio. */
+.bar, .set-key, .mode-key, .slab { --base: #514d5d; background: linear-gradient(var(--base), var(--base)) center / calc(100% - 1.6vh) calc(100% - 1.6vh) no-repeat; border-radius: 3vh; }
+.bar.is-main { --base: #b23e20; } .set-key.is-on, .mode-key.is-on { --base: #676474; } .slab { --base: #dcc9a2; }
 
 .slab { padding: var(--pad, calc(var(--gap) * 2)); }
 .slab::before { inset: -2.4vh; border-width: 7.6vh; border-image: url("/ui/panel.webp") 78 fill stretch; }
@@ -169,7 +172,7 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .set-key { --h: 8.6vh; position: relative; isolation: isolate; height: var(--h); padding: 0 3vh; color: var(--cream); font-size: var(--text-s); }
 .set-key::before { content: ""; position: absolute; z-index: -1; inset: -1vh; border: 3.8vh solid transparent; border-image: url("/ui/key.webp") 72 fill stretch; }
 .set-key.is-on::before { border-image-source: url("/ui/key-on.webp"); }
-.set-key:not(.is-on) { color: #c9c3bd; }
+.set-key:not(.is-on) { color: #c9c3bd; } .set-key { display: flex; align-items: center; gap: .6vh; padding: 0 2.6vh 0 1.4vh; } .set-key .art { height: 11vh; width: auto; margin: -3vh 0 -.4vh; } .set-key:not(.is-on) .art { filter: brightness(.8); }
 .wait { grid-area: 4 / 1 / 5 / 4; align-self: center; translate: -1.6vh 0; }
 
 /* ---------- Lessons ---------- */
@@ -310,8 +313,12 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .whistles { display: flex; }
 .bar .whistles .art { height: calc(var(--h) * .34); margin-right: calc(var(--h) * -.04); }
 .whistles .art { height: 3.3vh; width: auto; margin-right: -.5vh; }
-.say { position: absolute; left: var(--l); width: calc(var(--strip) - var(--edge)); bottom: calc(var(--b) + var(--key) * 2 + var(--gap) * 3.5); display: grid; justify-items: center; animation: rise 220ms var(--out); }
-.say .coach { height: min(30vh, calc(var(--strip) * .95)); width: auto; margin-bottom: -2.4vh; }
+/* The coach stands between the plate and the keys, and shrinks before he reaches either. */
+.play { --pw: min(calc(var(--strip) - var(--edge) * .6), max(38vh, 205px)); --keys: calc(var(--b) + var(--key) * 2 + var(--gap) * 3.5); }
+.say { position: absolute; left: var(--l); width: calc(var(--strip) - var(--edge)); top: calc(var(--t) + var(--key) * .9 + 4.4vh); bottom: var(--keys); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; animation: rise 220ms var(--out); }
+.say .coach { flex: 0 1 min(30vh, calc(var(--strip) * .95)); min-height: 0; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; margin-bottom: -2.4vh; }
+.say .note { flex: none; }
+.is-help .say { bottom: var(--b); } .is-task .say { top: var(--t); }
 .note { --pad: 1.6vh 1vh; width: 100%; max-width: 40vh; text-align: center; display: grid; gap: .5vh; font-size: var(--text-s); }
 .note b { font-size: var(--text-m); }
 .note em { font-style: normal; color: #93310f; }
@@ -319,19 +326,28 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .choice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --pad: 1.6vh 2.4vh; display: flex; align-items: flex-end; gap: 1.4vh; animation: rise 200ms var(--out); }
 .choice .pick { color: var(--ink); font-size: var(--text-m); }
 .choice .pick .picture { width: 21vh; } .choice .pick:first-child .picture { width: 27vh; }
-/* Where pieces stand at the side of the board, the coach speaks from the corner, in front of the seats there. */
-.has-small .say { top: var(--t); bottom: auto; width: 20vh; }
-.has-small .say .coach { height: 19vh; margin-bottom: -2vh; }
-.has-small .note { --pad: 1vh .8vh; } .has-small .note b { font-size: max(3.1vh, 15px); line-height: 1.05; } .has-small .note { font-size: max(2.6vh, 13px); line-height: 1.05; }
-.has-small.is-talking .plates.left { visibility: hidden; }
-/* In mancala a goal with its number stands at the side, so the coach speaks above the board. */
-.has-top .say { top: 1vh; bottom: auto; width: auto; grid-auto-flow: column; align-items: center; justify-content: start; }
-.has-top .say .coach { height: 18vh; margin: 0 -1vh 0 0; } .has-top .note { width: auto; max-width: 52vh; --pad: 1vh 1.6vh; }
-.has-deck .say { width: calc(var(--strip) - var(--edge) * .5); max-width: 46vh; left: calc(var(--l) * .5); grid-template-columns: auto minmax(0, 1fr); }
-.has-deck .say .coach { height: 15vh; margin-right: -.6vh; } .has-deck .note { --pad: .9vh .8vh; font-size: max(2.6vh, 13px); line-height: 1.05; gap: .3vh; } .has-deck .note b { font-size: max(3vh, 15px); }
-.has-top.is-talking .plates.left { visibility: hidden; }
+/* Where pieces stand at the side of the board, the coach speaks from the corner below: over the hint key, or over the other keys while he asks. */
+.has-small .say { top: auto; bottom: calc(var(--b) + var(--key) + var(--gap) * 1.2); width: max(17vh, 96px); height: calc(var(--key) + var(--gap) * .6); }
+.has-small.is-help .say { bottom: var(--b); height: calc(var(--key) * 2 + var(--gap) * 1.5); }
+.has-small.is-asking .say { left: auto; right: var(--r); bottom: var(--b); height: calc(var(--key) * 2 + var(--gap) * 1.5); } .has-small.is-asking .right.keys { visibility: hidden; }
+.has-small.is-talking:not(.is-help, .is-asking, .is-task) .left.keys > :first-child { visibility: hidden; }
+.has-small.is-task .say { top: var(--t); bottom: auto; width: 20vh; height: auto; } .has-small.is-task .say .coach { flex: none; height: 19vh; margin-bottom: -2vh; }
+/* So low there is room for head and shoulders only. */
+.has-small:not(.is-task) .say .coach { flex: 1 1 0; width: 100%; max-width: 14vh; object-fit: cover; object-position: 50% 0; margin-bottom: -1.4vh; }
+.has-small .note { --pad: 1vh .8vh; font-size: max(2.6vh, 13px); line-height: 1.05; } .has-small .note b { font-size: max(3.1vh, 15px); line-height: 1.05; }
+/* In mancala a goal with its number stands at the side, so the coach speaks above the board, between the plates. */
+.has-top .say { inset: 1vh auto auto calc(var(--l) + var(--pw) + 3vh); max-width: calc(100vw - var(--l) - var(--r) - var(--pw) * 2 - 6vh); width: auto; flex-direction: row; align-items: center; justify-content: flex-start; }
+.has-top .say .coach { flex: none; height: 15vh; margin: 0 -1vh 0 0; } .has-top .note { width: auto; max-width: none; flex: 0 1 auto; --pad: 1vh 1.6vh; }
+.has-top { --pw: min(calc(var(--strip) - var(--edge) * .6), max(38vh, 205px), 17vw); } .has-top .plate { width: var(--pw); }
+@media (min-aspect-ratio: 19/10) {
+  .has-top .say { top: .6vh; } .has-top .say .coach { height: 12.5vh; }
+  .has-top .note { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 1.6vh; --pad: .8vh 1.6vh; font-size: max(2.8vh, 13px); line-height: 1.1; } .has-top .note b { font-size: max(3.4vh, 15px); }
+  .has-top .note::before { inset: -1.3vh; border-width: 4vh; } .has-top .say { align-items: flex-start; } .has-top .note { margin-top: 1.6vh; min-height: 6vh; align-content: center; }
+}
+.has-deck.is-task .say { top: 1vh; width: calc(var(--strip) - var(--edge) * .5); max-width: 46vh; flex-direction: row; align-items: center; } .has-deck.is-task .say .coach { height: 15vh; margin: 0 -.6vh 0 0; } .has-deck.is-task .note { flex: 1 1 0; }
+.has-deck:not(.is-task) .say { width: min(calc(var(--strip) - var(--edge)), 30vh); }
 .plates { flex-direction: column; gap: 1.6vh; }
-.plates.is-small { gap: 2.2vh; } .plates.is-small .plate { --ph: max(14vh, 62px); width: max(17vh, 96px); } .left.plates.is-small .plate + .plate { margin-top: 0; }
+.plates.is-small { gap: .6vh; } .plates.is-small .plate { --ph: max(12.6vh, 56px); width: max(17vh, 96px); } .left.plates.is-small .plate + .plate { margin-top: 0; }
 .pips { gap: 1.1vh; padding: 1vh; }
 .pips i { width: max(20px, 3.6vh); height: max(20px, 3.6vh); background: url("/ui/key-dry.webp") center / 122% 122%; }
 .pips i.is-done { background: url("/ui/ball.webp") center / 122%; }

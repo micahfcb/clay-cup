@@ -46,7 +46,8 @@ export function Play({ now }: { now: Now }) {
   }, [])
   if (now.loading !== null || !v) return <Loading part={now.loading ?? 0} failed={now.failed} />
   const m = director.match!, g = v.game, help = v.mode === 'help', two = v.seats.filter((s) => s.player === 'person').length > 1
-  const mine = isPerson(v, v.turn), l = v.lesson, learned = now.memory.learned[g] ?? []
+  // The short match at the end of a lesson has everything that a match has, until it is won.
+  const mine = isPerson(v, v.turn), free = !!v.lesson?.free && v.lesson.state !== 'done', l = free ? null : v.lesson, learned = now.memory.learned[g] ?? []
 
   let say: ReactNode = null
   if (v.choose) say = <Say mood="talk" key="choose"><b>{line(g, 'promoteAsk')}</b></Say>
@@ -57,7 +58,7 @@ export function Play({ now }: { now: Now }) {
         {e ? <>{e.name !== 'board' && e.name !== g && <b>{line(g, e.name)}</b>}<span>{line(g, e.rule)}</span>{rules.map((r, i) => <em key={r} className={i ? 'way' : ''}>{line(g, r)}</em>)}</> : <b>{line(g, 'tapPiece')}</b>}
       </Say>
     )
-  } else if (v.warning) say = <Say mood="think" tone="warn" key="warn"><b>{line(g, 'lookOut')}</b></Say>
+  } else if (v.warning) say = <Say mood="think" tone="warn" key="warn"><b>{line(g, v.warning.why === 'stalemate' ? 'drawAhead' : 'lookOut')}</b></Say>
   else if (v.undoAsk !== null) say = <Say mood="talk" key="ask"><b>{clubName(v.seats[v.undoAsk].club)}</b><span>Take it back?</span></Say>
   else if (l) say = (
     <Say mood={l.state === 'done' ? 'cheer' : l.state === 'show' ? 'point' : 'talk'} key={`${l.index}${l.state}`}>
@@ -67,6 +68,8 @@ export function Play({ now }: { now: Now }) {
   )
   else if (v.hint) say = <Say mood="point" key="hint"><b>{line(g, v.hint.why)}</b></Say>
   else if (now.alarm && v.alert) { const [head, rest] = line(g, now.alarm).split('! '); say = <Say mood="point" tone="warn" key="alarm"><b>{rest ? `${head}!` : head}</b>{rest && <span>{rest}</span>}</Say> }
+  else if (v.extra) say = <Say mood="cheer" key="extra"><b>{mine ? `${line(g, v.extra.rule)}!` : 'They go again'}</b></Say>
+  else if (free && !v.canUndo && !v.busy) say = <Say mood="talk" key="free"><b>{line(g, v.lesson!.state === 'again' ? 'tryAgain' : v.lesson!.say)}</b></Say>
   else if (v.mode === 'over' && v.result) say = <Say mood="think" key="over"><b>{line(g, v.result.why)}</b></Say>
 
   // Two seats: left and right. Around the table: 0 near, 1 left, 2 far, 3 right, so 1 stands over 0, and 2 over 3.
@@ -75,7 +78,7 @@ export function Play({ now }: { now: Now }) {
   const left = turned(n > 2 ? [1, 0] : [0]), right = turned(n > 3 ? [2, 3] : n > 2 ? [2] : [1]), small = SMALL_PLATES.includes(g) ? 'is-small' : ''
   const ask = v.warning || v.undoAsk !== null
   return (
-    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${g === 'mancala' ? 'has-top' : g === 'morris' ? 'has-top has-deck' : ''} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
+    <main className={`play ${now.ended ? 'is-over' : ''} ${small || g === 'morris' ? 'has-small' : ''} ${g === 'mancala' ? 'has-top' : g === 'morris' ? 'has-deck' : ''} ${say ? 'is-talking' : ''} ${help ? 'is-help' : ask ? 'is-asking' : l ? 'is-task' : ''}`} inert={now.paused || now.ended}>
       {!l && <div className={`corner top left plates ${small}`}>{left.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {!l && <div className={`corner top right plates ${small}`}>{right.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {l && <div className="corner top right pips" aria-label={`Lesson ${l.index + 1} of ${l.count}`}>{Array.from({ length: l.count }, (_, i) => <i key={i} className={(i === l.index ? l.state === 'done' : learned.includes(i)) ? 'is-done' : i === l.index ? 'is-now' : ''} />)}</div>}

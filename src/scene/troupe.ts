@@ -15,7 +15,7 @@ export const actor = (kind: string, seat: Seat, seed: number): Actor => ({ kind,
 export const BALL = 0.17
 /** Mostly the main colour of the club, with a few streaks of the second one. It has no base in the shade, so all of it gets the light that only the top of a piece gets. */
 const kneaded = (kit: Colors, sides = 9) => {
-  const g = geometry(ball(BALL, sides, (p) => { if (sides < 4) return { c: p[1] > 0 ? kit.a : p[0] > 0 ? kit.b : kit.trim, gloss: 0.5 }; const k = Math.sin(p[0] * 17 + Math.sin(p[1] * 15) * 1.5 + p[2] * 8); return { c: k > 0.55 ? kit.b : k < -0.95 ? kit.trim : kit.a, gloss: 0.5 } }), true), surf = g.getAttribute('aSurf')
+  const g = geometry(ball(BALL, sides, (p) => { if (sides < 4) return { c: p[1] > 0 ? kit.a : p[0] > 0 ? kit.b : kit.trim, gloss: 0.5 }; const k = Math.sin(p[0] * 17 + Math.sin(p[1] * 15) * 1.5 + p[2] * 8); return { c: k > 0.9 ? kit.b : kit.a, gloss: 0.5 } }), true), surf = g.getAttribute('aSurf')
   for (let i = 0; i < surf.count; i++) surf.setX(i, 1.55); return g
 }
 
@@ -25,7 +25,7 @@ export type Troupe = { root: Object3D; draw(actors: Iterable<Actor>): void; disp
 export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fine: number, most: number, look?: Ball): Troupe {
   const root = new Group(), sets = new Map<string, { mesh: InstancedMesh; self: InstancedBufferAttribute }>()
   kits.forEach((kit, seat) => {
-    const material = clay({ kind: 'piece', relief: shared.clay, emblems: shared.emblems, emblemColor: kit.mark, rough: [1.5, 1.15] })
+    const material = clay({ kind: 'piece', relief: shared.clay, emblems: shared.emblems, emblemColor: pieces.emblem?.(kit) ?? kit.mark, rough: [1.5, 1.15] })
     for (const kind of [...pieces.kinds, '_ball', '_crumb']) {
       const g = kind === '_ball' ? kneaded(kit) : kind === '_crumb' ? kneaded(kit, 2) : pieces.model(kind, seat as Seat, kit, fine, kits, look), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
       self.setUsage(DynamicDrawUsage); mesh.instanceMatrix.setUsage(DynamicDrawUsage); g.setAttribute('aSelf', self); mesh.frustumCulled = false; mesh.count = 0; root.add(mesh); sets.set(`${seat}${kind}`, { mesh, self })

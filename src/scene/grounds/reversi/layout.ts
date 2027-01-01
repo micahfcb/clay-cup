@@ -5,16 +5,18 @@ export const SNOW = {
   /** Toward the brightest part of the clouds: behind on the left. */
   key: [-0.42, 0.84, -0.2] as [number, number, number],
   field: [-9.6, -7.2, 19.2, 13.8] as [number, number, number, number],
-  /** Sledges with the shirts that wait: place for seat 0. Seat 1 has the opposite one. `tall`: top of the sledge. */
-  sledge: { x: 5.32, z: 0.95, tall: 0.3, pile: 3 },
+  /** Sledges with the shirts that wait: seat 0 always left, seat 1 right, below their names on the screen. `tall`: top of the sledge. */
+  sledge: { x: 5.34, z: -0.86, tall: 0.3, pile: 3 },
+  /** The cloth with the number of shirts, below each sledge: middle, half width, half depth, and width of a digit. */
+  count: { x: 5.34, z: 0.66, w: 0.6, d: 0.47, size: 0.46 },
   /** Neck of the snowman, and how far he looks to the side. */
-  snowman: [5.62, 1.08, -1.35] as [number, number, number], turn: -0.42,
+  snowman: [7.75, 1.08, -1.9] as [number, number, number], turn: -0.42,
   /** The club house: its front wall, its sides, height of the wall and of the ridge. */
   house: { x0: -8.6, x1: -4.98, front: -2.15, back: -5.6, wall: 1.62, ridge: 2.45 },
   /** Windows in the front wall: middle and half width, middle height and half height. */
   panes: [[-5.68, 0.36, 0.86, 0.4], [-7.76, 0.36, 0.86, 0.4]] as [number, number, number, number][],
   /** Lanterns in the snow: x, height of the light, z. */
-  lanterns: [[-3.1, 0.33, -4.62], [0.05, 0.35, -4.7], [3.15, 0.33, -4.6], [4.85, 0.33, 2.75], [-4.85, 0.33, 2.2]] as [number, number, number][],
+  lanterns: [[-7.2, 0.33, 0.6]] as [number, number, number][],
 }
 const soft = (a: number, b: number, x: number) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
 /** How much snow lies between the swept squares: 0 on the grass, 1 on the ridge. */

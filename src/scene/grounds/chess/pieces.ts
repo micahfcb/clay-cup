@@ -9,13 +9,13 @@ import { geometry, loadMeshes } from '../../geometry.ts'
 import type { Body, Pieces } from '../../ground.ts'
 import type { Colors } from '../../kit.ts'
 import { base, BASE } from './base.ts'
-import { paint } from './paint.ts'
+import { team } from './team.ts'
 
 export const KINDS = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn']
 export type PieceSet = 'players' | 'classic'
 const TALL: Record<PieceSet, Record<string, number>> = {
-  players: { king: 1.59, queen: 1.33, rook: 1.08, bishop: 1.4, knight: 1.23, pawn: 0.89 },
-  classic: { king: 1.67, queen: 1.31, rook: 0.97, bishop: 1.3, knight: 1.15, pawn: 0.85 },
+  players: { king: 1.53, queen: 1.32, rook: 1.02, bishop: 1.38, knight: 1.31, pawn: 0.87 },
+  classic: { king: 1.56, queen: 1.27, rook: 0.97, bishop: 1.25, knight: 1.15, pawn: 0.85 },
 }
 
 /** How loud a figure lands. */
@@ -28,7 +28,7 @@ function pieces(set: PieceSet, files: BufferGeometry[]): Pieces {
     body: (kind): Body => ({ radius: BASE.shade, height: TALL[set][kind], weight: WEIGHT[kind] }),
     model(kind: string, seat: Seat, kit: Colors, fine: number) {
       const light = fine < 0.9, m = base(seat, kit, !light)
-      paint(m, files[KINDS.indexOf(kind) * 2 + (light ? 1 : 0)], kind, seat, kit)
+      team(m, files[KINDS.indexOf(kind) * 2 + (light ? 1 : 0)], kind, seat, kit)
       for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] *= -1; m.pos[i + 2] *= -1; m.nor[i] *= -1; m.nor[i + 2] *= -1 }
       return geometry(m, true)
     },

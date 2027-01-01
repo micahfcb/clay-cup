@@ -31,6 +31,8 @@ export function turn(f, c, [ax = 0, ay = 0, az = 0]) {
   const X = [Math.cos(ax), Math.sin(ax)], Y = [Math.cos(ay), Math.sin(ay)], Z = [Math.cos(az), Math.sin(az)]
   return (p) => { let x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2]; [x, z] = [x * Y[0] - z * Y[1], x * Y[1] + z * Y[0]]; [y, z] = [y * X[0] + z * X[1], -y * X[1] + z * X[0]]; [x, y] = [x * Z[0] + y * Z[1], -x * Z[1] + y * Z[0]]; return f([x + c[0], y + c[1], z + c[2]]) }
 }
+/** Makes a form bigger around a point. */
+export const zoom = (f, c, k) => (p) => f([0, 1, 2].map((i) => (p[i] - c[i]) / k + c[i])) * k
 export const shift = (f, d) => (p) => f([p[0] - d[0], p[1] - d[1], p[2] - d[2]])
 export const mirror = (f) => (p) => f([-p[0], p[1], p[2]])
 export const box = (c, h, r) => (p) => { const q = [0, 1, 2].map((k) => Math.abs(p[k] - c[k]) - h[k] + r); return Math.hypot(...q.map((v) => Math.max(v, 0))) + Math.min(Math.max(...q), 0) - r }

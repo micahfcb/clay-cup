@@ -150,6 +150,10 @@ export const mancala: Game<MancalaState, MancalaMove> & Hooks<MancalaState, Manc
     if (again || over(next)) return []
     return [...new Set(moves(next).map((x) => play(next, x.pit, false).take).filter((pit) => pit >= 0 && next.pits[pit].length >= 3))]
   },
+  extra(s, m) {
+    const { next, again } = play(s, m.pit, false)
+    return again && !over(next) ? { rule: 'extraTurn', cells: [GOAL[s.turn]] } : null
+  },
   why(s, m) {
     const { again, take } = play(s, m.pit, false)
     return take >= 0 ? 'takes' : again ? 'again' : 'good'

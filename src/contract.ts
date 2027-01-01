@@ -32,7 +32,8 @@ export type Result = { winners: Seat[]; /** Empty `winners` is a draw. A short i
 export type Explain = {
   /** Key in the word list of the game, for the name and for the rule. */
   name: string; rule: string
-  moves: { path: Cell[]; capture?: Cell[] }[]
+  /** `faint`: how the piece would go if nothing stood in its way. Only for a piece that cannot move now. */
+  moves: { path: Cell[]; capture?: Cell[]; faint?: boolean }[]
   /** Rules that matter right now, such as 'mustJump' or 'check', with the cells they are about. */
   now?: { rule: string; cells: Cell[] }[]
 }
@@ -46,6 +47,10 @@ export type Lesson<S, M> = {
     say?: string
     /** The player has to find the right piece: nothing glows until the first wrong tap. Then this rule is said. */
     find?: string
+    /** What the other side did just before `start`. It is played first, so that the reason can be seen. */
+    before?: { start: S; move: M }
+    /** What follows a right answer, move by move, until the point of the lesson is seen. */
+    then?: (s: S) => M[]
     /** Any legal move passes when there are no answers. */ good?: (s: S, m: M) => boolean
   }[]
   /** The last lesson is a short match from this position against level 1. */
@@ -78,6 +83,8 @@ export interface Game<S = unknown, M = unknown> {
   think?(s: S, level: Level, seed: number, until: () => boolean): M
   /** Own pieces that the other side could win after this move, for the warning of level 1. The shared search has one for all games, and this one goes first. */
   danger?(s: S, m: M): Cell[]
+  /** Why the same side goes on after this move, when that is a reward: a word key and the cells that show it. */
+  extra?(s: S, m: M): { rule: string; cells: Cell[] } | null
 }
 
 /* ---------- The match: one object that the screens, the picture and the sound listen to ---------- */
@@ -95,7 +102,7 @@ export type MatchView = {
   hint: { path: Cell[]; why: string } | null
   explain: Explain | null
   /** Level 1 only: this move leaves these pieces open. The screen offers to take it back. */
-  warning: { cells: Cell[] } | null
+  warning: { cells: Cell[]; /** 'stalemate': the move ends a won match in a draw, and `cells` is the king that cannot move. */ why?: 'open' | 'stalemate' } | null
   /** Two people: who still has to agree to take a move back. */
   undoAsk: Seat | null
   /** The piece went its way, and now it can become one of these kinds (promotion). Answer with `pick`. */
@@ -104,8 +111,10 @@ export type MatchView = {
   alert: { rule: string; cells: Cell[] } | null
   /** Level 1, and nobody has touched the board for a while: the pieces in `from` pulse. */
   nudge: boolean
+  /** The side in `turn` just earned another turn: 'extraTurn' in mancala, 'rollAgain' in ludo. */
+  extra?: { rule: string; cells: Cell[] } | null
   canUndo: boolean
-  lesson: { index: number; count: number; task: number; tasks: number; say: string; state: 'show' | 'try' | 'again' | 'done' } | null
+  lesson: { index: number; count: number; task: number; tasks: number; say: string; state: 'show' | 'try' | 'again' | 'done'; /** The short match at the end runs. Hint, undo and help work as in a match. */ free?: boolean } | null
   result: Result | null; /** What the end screen offers. */ offer: 'up' | 'down' | null
 }
 export type MatchEvent =

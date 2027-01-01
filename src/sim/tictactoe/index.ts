@@ -136,6 +136,8 @@ export function picture(...rows: string[]): TicState {
 const won = (s: TicState, m: TicMove) => put(s, m.cell).line.length > 0
 const safe = (s: TicState, m: TicMove) => !wins(marks(put(s, m.cell).placed), 1).length
 const twoWays = (s: TicState, m: TicMove) => wins(marks(put(s, m.cell).placed), 0).length > 1
+/** The other side blocks one line, and the other line wins. */
+const both = (s: TicState): TicMove[] => wins(marks(s), 0).slice(0, 2).map((cell) => ({ cell }))
 const lessons: Lesson<TicState, TicMove>[] = [
   { id: 'line', title: 'lineTitle', say: 'lineSay', tasks: [
     { start: picture('x..', 'oo.', '.x.'), show: { cell: 5 }, good: won },
@@ -146,8 +148,8 @@ const lessons: Lesson<TicState, TicMove>[] = [
     { start: picture('o.x', '..x', '.o.'), good: safe },
   ] },
   { id: 'two', title: 'twoTitle', say: 'twoSay', tasks: [
-    { start: picture('ox.', '.o.', '..x'), show: { cell: 3 }, good: twoWays },
-    { start: picture('..x', '.o.', 'xo.'), good: twoWays },
+    { start: picture('ox.', '.o.', '..x'), show: { cell: 3 }, good: twoWays, then: both },
+    { start: picture('..x', '.o.', 'xo.'), good: twoWays, then: both },
   ] },
   { id: 'match', title: 'matchTitle', say: 'matchSay', tasks: [], match: picture() },
 ]

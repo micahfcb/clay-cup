@@ -13,7 +13,7 @@ const r = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: tr
 const [relief, emblems, pieces] = await Promise.all([loadTexture('textures/clay.webp', { repeat: true, sharp: 4 }), loadTexture('textures/emblems.webp'), q.get('set') === 'classic' ? classic() : players])
 const white = new DataTexture(new Uint8Array([255, 255, 128, 255]), 1, 1, RGBAFormat); white.needsUpdate = true
 setLight(light); look.uLightMap.value = white; look.uField.value.set(-50, -50, 100, 100); look.uFocus.value.set(0, 0, 50, 60); look.uPixel.value.set(0, 0)
-const s = new Scene(); s.background = new Color(0x6c8a3c)
+const s = new Scene(); s.background = new Color(0x56683f)
 for (let row = 0; row < 4; row++) CLUBS.forEach((c, i) => {
   const seat: Seat = row < 2 ? 1 : 0, kit = colors({ club: c.id, away: row % 2 === 1 }), g = pieces.model(kind, seat, kit, fine)
   g.setAttribute('aSelf', new InstancedBufferAttribute(new Float32Array([(i * .31) % 1, (i * .57) % 1, 0, 1]), 4))

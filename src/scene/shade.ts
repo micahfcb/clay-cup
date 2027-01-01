@@ -139,8 +139,8 @@ void main() {
       // A pressed place: a flat bottom, a steep wall, and a lip of clay that was pushed up around it.
       vec2 v = vW.xz - uDent[i].xy; float d = length(v), w = uDent[i].w; if (w <= 0. || d > uDent[i].z * 1.35) continue;
       float e = (d - uDent[i].z) / .035; float wall = exp(-e * e), lip = exp(-(e - 2.4) * (e - 2.4) * .5);
-      n = normalize(n + vec3(-v.x, 0., -v.y) / max(d, .01) * (wall * 1.1 - lip * .5) * w);
-      sky *= 1. - .34 * w * smoothstep(1.2, -1.5, e); slope *= 1. + w * .35 * step(e, 0.);
+      n = normalize(n + vec3(-v.x, 0., -v.y) / max(d, .01) * (wall * .55 - lip * .25) * w);
+      sky *= 1. - .14 * w * smoothstep(1.2, -1.5, e); slope *= 1. + w * .35 * step(e, 0.);
     }
   #endif
   #ifdef EMBLEM

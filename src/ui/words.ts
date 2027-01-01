@@ -19,6 +19,7 @@ const shared: Words = {
   goal: ['How to win', 'This is how you win.'],
   tapPiece: ['Tap a piece', 'Tap a piece, and I show you how it moves.'],
   lookOut: ['Look out!', 'Look out! They can take this one. Do you want to go back?'],
+  drawAhead: ['Careful: a draw!', 'Careful! Then the king cannot move, and it is a draw. Do you want to go back?'],
   watch: ['Watch', 'Watch how it goes.'],
   tryIt: ['You do it!', 'Now you do it!'],
   tryAgain: ['Try once more', 'Good try. Once more!'],

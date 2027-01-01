@@ -1,7 +1,7 @@
 /** Things of the winter. Sizes in squares of a board, each with its foot at y 0. */
-import { ball, block, brass, clay, dim, egg, limb, linear, melt, Mesh, mixed, skin, smoothWay, steel, TAU, tube, turned, wood } from './lib/things.mjs'
+import { ball, block, brass, clay, dim, linear, melt, Mesh, skin, smoothWay, steel, TAU, tube, turned, wood } from './lib/things.mjs'
 
-export const SNOW = linear('#c9d3e2'), BLUE = linear('#9db0cc')
+export const SNOW = linear('#a2aab6'), BLUE = linear('#8b97a8')
 export const snowy = (k = 1) => ({ c: dim(SNOW, k), gloss: .5 })
 /** A fir of thick clay skirts, each with its own load of snow. */
 export function fir(tall, rand, n = 5) {
@@ -53,13 +53,3 @@ export function lantern() {
   const m = new Mesh(), dark = steel('#3b3f48'); m.add(turned([[0, 0], [.14, 0], [.145, .03], [.11, .055], [0, .055]], 12, dark)); for (let i = 0; i < 4; i++) { const a = (i + .5) / 4 * TAU; m.add(tube([[Math.cos(a) * .11, .04, Math.sin(a) * .11], [Math.cos(a) * .1, .33, Math.sin(a) * .1]], .012, 4, dark, false)) }
   m.add(turned([[.15, .32], [.14, .35], [.07, .42], [.03, .45], [0, .455]], 12, dark)); m.add(turned([[.13, .365], [.1, .415], [.05, .47], [0, .485]], 10, snowy())); m.add(tube(Array.from({ length: 9 }, (_, i) => [Math.cos(i / 8 * Math.PI) * .07, .45 + Math.sin(i / 8 * Math.PI) * .1, 0]), .01, 4, brass(), false)); m.add(turned([[0, .05], [.045, .05], [.045, .17], [0, .18]], 8, clay('#f6e6bf', .6))); return m
 }
-export function robin() {
-  const brown = linear('#7a5a44'), red = linear('#e0592b'), pale = linear('#ece0cf'), ink = linear('#1f1b20')
-  const body = melt(.05, egg([0, .17, 0], [.15, .125, .12]), egg([.1, .28, 0], [.09, .085, .085])), tail = limb([[-.12, .18, 0, .035], [-.28, .22, 0, .016]]), bill = limb([[.18, .28, 0, .014], [.23, .275, 0, .004]])
-  const m = skin((p) => Math.min(melt(.03, body, tail)(p), bill(p)), [-.32, .03, -.15, .26, .39, .15], .026, (p) => ({ c: bill(p) < .004 ? ink : Math.hypot(p[0] - .13, p[1] - .3, Math.abs(p[2]) - .075) < .02 ? ink : p[0] > .03 && p[1] < .33 && p[1] > .12 ? red : p[1] < .13 ? pale : brown, gloss: .4 }))
-  for (const s of [-1, 1]) m.add(tube([[.02, .07, s * .04], [.03, 0, s * .045]], .008, 3, { c: ink, gloss: .4 }, false)); return m
-}
-export function shovel() { const m = new Mesh(); m.add(tube([[0, .2, 0], [.02, .8, 0], [0, 1.35, 0]], .032, 6, wood('#b98250', 1))); m.add(tube([[-.12, 1.36, 0], [0, 1.37, 0], [.12, 1.36, 0]], .034, 6, clay('#c23b32', .6))); for (const f of [false, true]) m.skin(6, 5, (u, v) => { const x = (u - .5) * .56, c = .09 * (1 - (u * 2 - 1) ** 2); return [x, .46 - v * .52, c * (1 - .3 * v) + (f ? -.02 : 0) - .03] }, { flip: f, look: () => ({ c: linear('#2f8a98'), gloss: .8 }) }); return m }
-export function broom() { const m = new Mesh(); m.add(tube([[0, .1, 0], [.9, .12, .01], [1.7, .1, 0]], .034, 6, wood('#a9713f', 0))); for (let i = 0; i < 22; i++) { const a = (i / 22 - .5) * 1.1; m.add(tube([[.06, .1 + .05 * Math.sin(i * 7), a * .08], [-.22, .1 + .04 * Math.sin(i * 5), a * .28], [-.5 - .04 * Math.sin(i * 3), .05, a * .5]], (t) => .024 * (1 - t * .5), 4, clay(i % 2 ? '#c79a55' : '#a87c40', .2), false)) } m.add(tube([[.0, .1, -.07], [.02, .16, 0], [0, .1, .07]], .03, 5, clay('#c23b32', .4))); return m }
-/** A wooden fence half under the snow. */
-export function fence(n, rand) { const m = new Mesh(), w = wood('#8d6345', 1); for (let i = 0; i < n; i++) { const x = i * .42, t = .68 + rand() * .1; m.place(block(.17, t, .07, .025, w, [1, 2, 1], false, { light: true }), [x, t / 2, 0], 0, 1, (rand() - .5) * .08, (rand() - .5) * .06); m.place(ball(.11, 5, snowy(), .62), [x, t + .02, 0]) } for (const y of [.25, .52]) m.place(block((n - 1) * .42 + .3, .08, .05, .02, wood('#7f573b', 0), [6, 1, 1], false, { light: true }), [(n - 1) * .21, y, -.05]); m.place(block((n - 1) * .42 + .2, .05, .09, .024, snowy(), [8, 1, 1], false, { light: true }), [(n - 1) * .21, .585, -.05]); return m }

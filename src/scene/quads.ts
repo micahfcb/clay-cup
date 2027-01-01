@@ -90,8 +90,8 @@ void main() {
     float e = (r - .445) / .055, ring = exp(-e * e); o = vec4(vec3(1., .74, .3) * ring * (.5 + .3 * beat), ring * .3);
   } else if (kind < 3.5) {
     // Quiet, and it never moves: a pale sheet over the cell with a thin edge. On an upright board only the edge, around the piece.
-    float flat_ = 1. - step(.5, vHow.w), line = smoothstep(.016, .004, abs(mix(r - .03, box, flat_) - .445) - .014), sheet = smoothstep(.46, .44, box) * flat_;
-    float k = max(line * .8, sheet * .3); o = vec4(vec3(1., .93, .74) * k, k);
+    float flat_ = 1. - step(.5, vHow.w), line = smoothstep(.016, .004, abs(mix(r - .03, box, flat_) - .445) - mix(.032, .014, flat_)), sheet = smoothstep(.46, .44, box) * flat_;
+    float k = max(line * mix(1., .8, flat_), sheet * .34); o = vec4(vec3(1., .93, .74) * k, k);
   } else if (kind < 4.5) {
     float w = .03 + .012 * beat, z = r - .47 - .03 * (abs(fract(a * 2.5465) - .5) * 4. - 1.); o = vec4(vec3(1., .3, .12) * .3 * smoothstep(.62, .3, r) * (.6 + .4 * beat), .1); o *= smoothstep(.7, .5, r); over(o, roll(z, w, way, coral, .3 + .5 * beat));
   } else if (kind < 5.5) {

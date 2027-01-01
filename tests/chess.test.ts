@@ -141,8 +141,14 @@ test('the question mark', () => {
   const s = chess.start(1, 2)
   for (const [at, kind, n] of [['e2', 'pawn', 2], ['b1', 'knight', 2], ['c1', 'bishop', 0], ['a1', 'rook', 0], ['d1', 'queen', 0], ['e1', 'king', 0], ['g8', 'knight', 2]] as const) {
     const x = chess.explain(s, cell(at))
-    assert.deepEqual([x.name, x.rule, x.moves.length, x.now], [kind, `${kind}Rule`, n, undefined])
+    assert.deepEqual([x.name, x.rule, x.moves.filter(m => !m.faint).length, x.now], [kind, `${kind}Rule`, n, undefined])
   }
+  // Who cannot move shows its pattern over the others, and the knight goes as its rule says: two, then one aside.
+  const faint = (at: string) => { const { moves } = chess.explain(s, cell(at)); assert.ok(moves.every(m => m.faint)); return moves.map(m => m.path) }
+  assert.deepEqual(faint('a1'), [cells('a1', 'a8'), cells('a1', 'h1')])
+  assert.deepEqual(faint('c1'), [cells('c1', 'a3'), cells('c1', 'h6')])
+  assert.deepEqual([faint('d1').length, faint('e1').length], [5, 5])
+  assert.deepEqual(chess.explain(s, cell('b1')).moves.map(m => m.path), [cells('b1', 'b3', 'a3'), cells('b1', 'b3', 'c3')])
   assert.deepEqual(chess.explain(s, null), { name: 'chess', rule: 'goal', moves: [] })
   assert.deepEqual(chess.explain(s, cell('e5')), chess.explain(s, null))
 
@@ -228,6 +234,18 @@ test('the computer: legal, repeatable, stops on time, and sees mates', () => {
   const t = chess.apply(two, chess.think!(two, 4, 1, budget(200)))
   const u = chess.apply(t, chess.moves(t)[0])
   assert.equal(why(chess.apply(u, chess.think!(u, 4, 1, budget(200)))), 'mate')
+})
+
+test('the first match starts with a free piece and no quick mate', () => {
+  const start = chess.lessons.find(l => l.id === 'match')!.match!
+  const mates = (s: State) => chess.moves(s).some(m => why(chess.apply(s, m)) === 'mate')
+  assert.ok(!mates(start))
+  for (const m of chess.moves(start)) {
+    const s = chess.apply(start, m)
+    assert.ok(chess.moves(s).some(r => !mates(chess.apply(s, r))), `${m.from}-${m.to}`)
+  }
+  assert.ok(chess.steps(start, move('a1a7')).some(s => s.do === 'capture'))
+  assert.equal(danger(start, move('a1a7')).length, 0)
 })
 
 test('every key has its words', () => {

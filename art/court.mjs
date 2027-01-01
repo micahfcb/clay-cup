@@ -13,13 +13,13 @@ import { COURT } from '../src/scene/grounds/checkers/layout.ts'
 
 const { floor: FLOOR, half: HALF, key, field } = COURT, fast = process.argv.includes('fast'), rand = random(21)
 const count = {}, note = (n, m) => { count[n] = (count[n] ?? 0) + m.triangles; return m }
-/** Only for the shade: the woven wire, thicker, so that its pattern still reads across the court. */
-const ground = new Mesh(), things = new Mesh(), veil = new Mesh()
+const ground = new Mesh(), things = new Mesh()
 
 /* ---------- The board: 64 slabs in a frame with a brass edge ---------- */
-const DARK = linear('#55525b'), PALE = linear('#c9b492')
+// Two calm middle tones. The light side is lighter than both, the dark side is darker.
+const DARK = linear('#655f5c'), PALE = linear('#85786a')
 for (let i = 0; i < 64; i++) {
-  const col = i % 8, row = i >> 3, x = col - 4, z = row - 4, dark = (col + row) % 2 === 1, tone = 1 + (rand() - .5) * .16, warm = (rand() - .5) * .05, c0 = dark ? DARK : PALE, c = [c0[0] * tone * (1 + warm), c0[1] * tone, c0[2] * tone * (1 - warm)]
+  const col = i % 8, row = i >> 3, x = col - 4, z = row - 4, dark = (col + row) % 2 === 1, tone = 1 + (rand() - .5) * .05, warm = (rand() - .5) * .02, c0 = dark ? DARK : PALE, c = [c0[0] * tone * (1 + warm), c0[1] * tone, c0[2] * tone * (1 - warm)]
   const tip = [(rand() - .5) * .012, (rand() - .5) * .012], up = (rand() - .5) * .008, steps = [0, .02, .055, .35, .65, .945, .98, 1]
   ground.skin(7, 7, (u, v) => {
     const a = Math.min(Math.max(u, 0), 1), b = Math.min(Math.max(v, 0), 1), e = Math.min(a, 1 - a, b, 1 - b), drop = .045 * (1 - smooth(-.012, .05, e)) ** 2
@@ -27,7 +27,7 @@ for (let i = 0; i < 64; i++) {
     return [px, up + (a - .5) * tip[0] + (b - .5) * tip[1] - drop, pz]
   }, { us: steps, vs: steps, look: (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v); return { c: dim(c, e < .03 ? .7 : 1), gloss: dark ? .22 : .3, sky: e < .01 ? .25 : e < .03 ? .6 : 1 } }, uv: (_u, _v, p) => [p[0] * 1 + (dark ? .37 : 0), p[2]] })
 }
-const RIM = linear('#4a464d')
+const RIM = linear('#544b47')
 for (let s = 0; s < 4; s++) {
   const long = 8 + (HALF - 4) * 2, w = HALF - 4, b = block(long, .2, w - .012, .03, { c: RIM, gloss: .2 }, [12, 1, 1], false, { light: true, skip: ['-y', '-z'] }), a = s * TAU / 4, at = 4 + w / 2
   ground.place(b, [Math.sin(a) * at, -.1, Math.cos(a) * at], a)
@@ -41,25 +41,25 @@ ground.place(block(8.02, .02, 8.02, .005, { c: dim(RIM, .35), sky: .3 }, [1, 1, 
 note('board', ground)
 /* ---------- The floor of the court ---------- */
 {
-  const A = linear('#8d7b6e'), B = linear('#75695f'), C = linear('#a08a76'), nx = 66, nz = 47, id = new Map()
-  const point = (i, j) => { const k = j * 99 + i; if (!id.has(k)) { const x = field[0] + i / nx * field[2], z = field[1] + j / nz * field[3], n = fbm(x * .5, z * .5, 1, 3), n2 = fbm(x * 1.7, z * 1.7, 5, 2), c = mixed(mixed(A, B, smooth(-.3, .35, n)), C, smooth(.05, .5, n2) * .6), out = x < -6.2 - .03 * z || x > 6.05 || z < -4.7, y = FLOOR + fbm(x * .8, z * .8, 7, 2) * .02; id.set(k, ground.point([x, y, z], [0, 1, 0], { c: out ? mixed(dim(c, .5), linear('#59606c'), .45) : c, gloss: .18 }, [x * .46 + .3, z * .46])) } return id.get(k) }
+  const A = linear('#4f4b4d'), B = linear('#494648'), C = linear('#565154'), nx = 66, nz = 47, id = new Map()
+  const point = (i, j) => { const k = j * 99 + i; if (!id.has(k)) { const x = field[0] + i / nx * field[2], z = field[1] + j / nz * field[3], n = fbm(x * .5, z * .5, 1, 3), n2 = fbm(x * 1.7, z * 1.7, 5, 2), c = mixed(mixed(A, B, smooth(-.3, .35, n)), C, smooth(.05, .5, n2) * .6), out = x < -6.2 - .03 * z || x > 6.05 || z < -4.7, y = FLOOR + fbm(x * .8, z * .8, 7, 2) * .02; id.set(k, ground.point([x, y, z], [0, 1, 0], { c: out ? mixed(dim(c, .5), linear('#565a62'), .45) : c, gloss: .18 }, [x * .46 + .3, z * .46])) } return id.get(k) }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = field[0] + (i + .5) / nx * field[2], z = field[1] + (j + .5) / nz * field[3]; if (Math.max(Math.abs(x), Math.abs(z)) < HALF - .25) continue; const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1); ground.idx.push(a, c, b, a, d, c) }
 }
 
 note('board and floor', ground)
 /* ---------- Low wall: bricks with a light cap. It runs along the back and comes forward on the right ---------- */
-const wallLine = [[-4.9, -4.78], [4.7, -4.78], [5.98, -2.9], [6.12, 6.6]], bricks = ['#b4573b', '#c2684a', '#a64d36', '#bb7350', '#9c4a3a']
+const wallLine = [[-4.9, -4.78], [4.7, -4.78], [5.98, -2.9], [6.12, 6.6]], bricks = ['#8f6a5c', '#957062', '#876356', '#927062', '#83604f']
 function wall(a, b, tall, w = .52) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), yaw = -Math.atan2(dz, dx), rows = 3, h = (tall - .1) / rows, at = (s, y, out = 0) => [a[0] + dx / L * s - dz / L * out, FLOOR + y, a[1] + dz / L * s + dx / L * out]
-  for (let r = 0; r < rows; r++) { for (let s = (r % 2) * -w / 2; s < L - .02; s += w) { const s0 = Math.max(s, 0), s1 = Math.min(s + w, L); if (s1 - s0 < .08) continue; const c = linear(bricks[Math.floor(rand() * 5)]), paint = r < 2 && noise(s * .6 + a[0], r, 3) > .05; things.place(block(s1 - s0 - .022, h - .02, .3, .03, { c: paint ? mixed(c, linear('#3f8f8a'), .78) : dim(c, .85 + rand() * .3), gloss: .3 }, [1, 1, 1], false, { light: true, skip: ['-y', '+y', '-z'] }), at((s0 + s1) / 2, h * (r + .5), (rand() - .5) * .014), yaw) } }
+  for (let r = 0; r < rows; r++) { for (let s = (r % 2) * -w / 2; s < L - .02; s += w) { const s0 = Math.max(s, 0), s1 = Math.min(s + w, L); if (s1 - s0 < .08) continue; const c = linear(bricks[Math.floor(rand() * 5)]), paint = false; things.place(block(s1 - s0 - .022, h - .02, .3, .03, { c: paint ? mixed(c, linear('#3f8f8a'), .78) : dim(c, .85 + rand() * .3), gloss: .3 }, [1, 1, 1], false, { light: true, skip: ['-y', '+y', '-z'] }), at((s0 + s1) / 2, h * (r + .5), (rand() - .5) * .014), yaw) } }
   things.place(block(L, tall - .12, .25, .01, clay('#8a7562', .2), [8, 1, 1], false, { light: true, skip: ['-y', '-z'] }), at(L / 2, (tall - .12) / 2), yaw)
-  for (let s = 0; s < L - .05; s += .93) { const w = Math.min(.93, L - s); things.place(block(w - .02, .11, .42, .035, { c: dim(linear('#d8c6a5'), .9 + rand() * .15), gloss: .3 }, [2, 1, 1], false, { light: true, skip: ['-y'] }), at(s + w / 2, tall - .05 + (rand() - .5) * .01), yaw + (rand() - .5) * .012) }
+  for (let s = 0; s < L - .05; s += .93) { const w = Math.min(.93, L - s); things.place(block(w - .02, .11, .42, .035, { c: dim(linear('#857a70'), .94 + rand() * .08), gloss: .3 }, [2, 1, 1], false, { light: true, skip: ['-y'] }), at(s + w / 2, tall - .05 + (rand() - .5) * .01), yaw + (rand() - .5) * .012) }
 }
 for (let i = 0; i < 3; i++) wall(wallLine[i], wallLine[i + 1], COURT.wall, i === 2 ? 1.04 : .52)
 
 note('edge and wall', things)
 /* ---------- Wire fence on the left: posts, rails, woven wire, a brass cap on each post ---------- */
-const TALL = COURT.fence, fenceLine = [[-6.5, 7.4], [-6.1, -1.5], [-4.75, -4.85]], green = clay('#2f6b5d', .55), wire = steel('#8f989c')
+const TALL = COURT.fence, fenceLine = [[-6.5, 7.4], [-6.1, -1.5], [-4.75, -4.85]], green = clay('#4c615b', .4), wire = steel('#767c7e')
 for (let i = 0; i < 2; i++) {
   const a = fenceLine[i], b = fenceLine[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (s, y) => [a[0] + (b[0] - a[0]) * s / L, FLOOR + y, a[1] + (b[1] - a[1]) * s / L], posts = Math.round(L / 2.2)
   for (let p = i; p <= posts; p++) { const s = p / posts * L; things.add(tube([at(s, 0), at(s, TALL * .5), at(s, TALL)], .075, 8, green)); things.place(ball(.085, 6, brass()), at(s, TALL + .05)); things.place(turned([[0, 0], [.15, 0], [.15, .05], [.08, .09], [.065, .1]], 10, green), at(s, 0)) }
@@ -67,7 +67,7 @@ for (let i = 0; i < 2; i++) {
   const step = .5, H = TALL - .24
   for (const way of [-1, 1]) for (let s = -H; s < L; s += step) {
     const points = []; for (let k = 0; k <= 6; k++) { const y = k / 6 * H, x = way > 0 ? s + y : s + H - y; if (x >= 0 && x <= L) points.push(add(at(x, y + .15), [(noise(x * 2, y * 2, way + 3)) * .02, 0, noise(x * 2, y * 2, way + 8) * .02])) }
-    if (points.length > 1) { things.add(tube(points, .017, 3, wire, false)); veil.add(tube(points, .034, 3, wire, false)) }
+    if (points.length > 1) things.add(tube(points, .017, 3, wire, false))
   }
 }
 
@@ -75,23 +75,22 @@ note('edge, wall, fence', things)
 /* ---------- Street life: only at the edges, nothing in the lower corners ---------- */
 const put = (m, x, z, yaw = 0, scale = 1, y = 0, pitch = 0, roll = 0) => { note(`${Math.round(m.triangles / 100) * 100} at ${x.toFixed(1)}`, m); things.place(m, [x, FLOOR + y, z], yaw, scale, pitch, roll) }
 put(bench(COURT.bench.long, COURT.bench.tall, COURT.bench.deep), COURT.bench.x, COURT.bench.z)
-put(soccerBall(.3, clay('#f0e8d6', .5), clay('#2b2b33', .5), 3), -5.22, 1.15, .4, 1, .3, .5)
-put(crate(['#3c8f6a', '#b5502d', '#3c8f6a', '#d79b32', null, '#3c8f6a']), -5.35, -2.3, .5)
-put(cone(), -4.98, -3.6, .2); put(cone(), -5.55, 2.2, 1); put(cone(), 4.85, 3.5, 2)
-put(bike('#2f8f96'), 5.02, -3.42, -.98, 1, 0, 0, 0)
+/* Nothing round and nothing bright lies beside the board, because it would read as a piece. */
+put(bike('#5d7d80'), 5.02, -3.42, -.98, 1, 0, 0, 0)
 put(cat(), 6.06, -1.5, 2.5, .85, COURT.wall + .01)
 /* Shoes that hang on the fence by their laces. */
-{ const x = -5.3, z = -3.45, y = 2.05; for (const s of [-1, 1]) { things.place(sneaker('#d8432f'), [x + .12 + s * .11, y - .55 - (s > 0 ? .12 : 0), z + .12 + s * .16], 1.2 + s * .3, 1.15, 1.1, .2); things.add(tube([[x, y + .15, z], [x + .08 + s * .05, y, z + .06 + s * .08], [x + .12 + s * .11, y - .28, z + .12 + s * .16]], .012, 4, clay('#f1e9d8'), false)) } }
-/* A brass drain and a chalk box. */
-{ const d = new Mesh(); d.place(turned([[0, 0], [.36, 0], [.37, .012], [.34, .022], [.3, .012], [0, .012]], 28, brass('#a8824a')), [0, 0, 0]); for (let i = -3; i <= 3; i++) d.place(block(.035, .016, Math.sqrt(.09 - (i * .08) ** 2) * 1.9, .006, { c: linear('#2a2624'), gloss: .1 }, [1, 1, 1], false, { light: true }), [i * .08, .012, 0]); put(d, -5.3, 3.6, .3) }
-for (const [x, z, n, h] of [[-4.5, -4.75, 7, .32], [-5.5, -2.9, 8, .4], [-6.1, -.3, 9, .42], [-6.25, 2.3, 7, .36], [-6.35, 4.6, 9, .45], [4.5, -4.5, 7, .3], [5.75, -2.2, 8, .3], [5.9, 2.9, 8, .32], [-1.9, -4.55, 5, .18], [2.2, -4.55, 6, .2], [-7.6, 1.5, 9, .6], [-7.9, -3, 9, .6], [-7.3, 5, 9, .5]]) { put(weeds(rand, n, h), x, z); if (rand() < .6) put(flower(rand, ['#f4efe2', '#e7b6c8', '#f0d24a'][Math.floor(rand() * 3)]), x + .14, z + .1) }
+{ const x = -5.3, z = -3.45, y = 2.05; for (const s of [-1, 1]) { things.place(sneaker('#9a6a5e'), [x + .12 + s * .11, y - .55 - (s > 0 ? .12 : 0), z + .12 + s * .16], 1.2 + s * .3, 1.15, 1.1, .2); things.add(tube([[x, y + .15, z], [x + .08 + s * .05, y, z + .06 + s * .08], [x + .12 + s * .11, y - .28, z + .12 + s * .16]], .012, 4, clay('#b5ada0'), false)) } }
+for (const [x, z, n, h] of [[-4.5, -4.75, 7, .32], [-5.5, -2.9, 8, .4], [-6.1, -.3, 9, .42], [-6.25, 2.3, 7, .36], [-6.35, 4.6, 9, .45], [4.5, -4.5, 7, .3], [5.75, -2.2, 8, .3], [5.9, 2.9, 8, .32], [-1.9, -4.55, 5, .18], [2.2, -4.55, 6, .2], [-7.6, 1.5, 9, .6], [-7.9, -3, 9, .6], [-7.3, 5, 9, .5]]) { put(weeds(rand, n, h), x, z); if (rand() < .6) put(flower(rand, ['#c9c4b8', '#b9a3aa', '#b8ab7c'][Math.floor(rand() * 3)]), x + .14, z + .1) }
 /* Beyond the fence and the wall, for wide screens. */
-put(turned([[0, 0], [.34, 0], [.38, .3], [.42, .56], [.44, .6], [.38, .62], [.34, .54], [0, .5]], 18, clay('#b8613f'), .02), 7.7, -1.4); put(weeds(rand, 16, .8), 7.7, -1.4, 0, 1, .48)
-put(crate([null, '#b5502d', '#3c8f6a', null, '#d79b32', null]), 7.8, 1.5, -.3); put(soccerBall(.3, clay('#e9a13a'), clay('#8c2f3a'), 2), -7.9, .2, .4, 1, .3)
+put(turned([[0, 0], [.34, 0], [.38, .3], [.42, .56], [.44, .6], [.38, .62], [.34, .54], [0, .5]], 18, clay('#87695c'), .02), 7.7, -1.4); put(weeds(rand, 16, .8), 7.7, -1.4, 0, 1, .48)
+put(crate([null, '#7d6a5e', '#5f736a', null, '#85795f', null]), 7.8, 1.5, -.3)
 { const x = -7.35, z = -1.2; things.add(tube([[x, FLOOR, z], [x, 3, z], [x, 6.5, z]], .1, 8, green)); put(turned([[0, 0], [.26, 0], [.24, .12], [.14, .2], [.12, .5], [0, .5]], 12, green), x, z) }
 
 /* ---------- Made by hand: nothing is quite straight ---------- */
 for (let i = 0; i < things.pos.length; i += 3) { const [x, y, z] = [things.pos[i], things.pos[i + 1], things.pos[i + 2]], near = Math.max(Math.abs(x), Math.abs(z)) < HALF + .3 ? .25 : 1; things.pos[i] += noise(x * 1.3, z * 1.3, y * 2 + 1) * .022 * near; things.pos[i + 2] += noise(x * 1.3, z * 1.3, y * 2 + 30) * .022 * near; if (y > FLOOR + .05) things.pos[i + 1] += noise(x * 1.5, z * 1.5, 60) * .014 * near }
+
+/* ---------- Calmer than the board: the scenery keeps its shapes and loses most of its colour ---------- */
+for (let i = 0; i < things.col.length; i += 3) { if (Math.max(Math.abs(things.pos[i]), Math.abs(things.pos[i + 2])) < HALF + .2) continue; const c = [0, 1, 2].map((k) => things.col[i + k]), l = c[0] * .3 + c[1] * .55 + c[2] * .15; for (let k = 0; k < 3; k++) things.col[i + k] = (c[k] * .45 + l * .55) * .8 }
 
 /* ---------- Light ---------- */
 const all = new Mesh().add(things).add(ground), o = { key, wide: .014, suns: fast ? 12 : 32, skies: fast ? 20 : 64, far: 4 }
@@ -101,7 +100,7 @@ const all = new Mesh().add(things).add(ground), o = { key, wide: .014, suns: fas
 }
 {
   // Light at a quarter of the points, paint at all of them.
-  const W = fast ? 1024 : 2048, H = Math.round(W * field[3] / field[2]), w = W >> 1, h = H >> 1, points = [], normals = [], occluder = new Mesh().add(things).add(veil), onBoard = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF
+  const W = fast ? 1024 : 2048, H = Math.round(W * field[3] / field[2]), w = W >> 1, h = H >> 1, points = [], normals = [], occluder = new Mesh().add(things), onBoard = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF
   // The board throws shade on the floor beside it.
   occluder.place(block(HALF * 2, .2, HALF * 2, .01, { c: [0, 0, 0] }), [0, -.115, 0])
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = field[0] + (i + .5) / w * field[2], z = field[1] + (j + .5) / h * field[3]; points.push(x, onBoard(x, z) ? .008 : FLOOR + .03, z); normals.push(0, 1, 0) }
@@ -115,8 +114,8 @@ const all = new Mesh().add(things).add(ground), o = { key, wide: .014, suns: fas
     const wob = noise(x * 2.5, z * 2.5, 2) * .014, r = Math.hypot(x, z) + wob, m = Math.max(Math.abs(x), Math.abs(z)) + wob
     let paint = 0, dirt = 0
     if (on) {
-      paint = Math.max(line(Math.abs(m - (4 + HALF) / 2), .05), .8 * line(Math.abs(r - 1.5), .034), .8 * line(r, .08), m < 4 ? .8 * line(Math.abs(z + wob), .03) : 0)
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) paint = Math.max(paint, .7 * line(Math.abs(Math.hypot(x - sx * 4, z - sz * 4) + wob - .5), .03) * (m < 4 ? 1 : 0))
+      // The board carries no lines: only pieces and marks are to be seen on it.
+      paint = 0
     } else {
       paint = Math.max(line(Math.abs(Math.abs(x) + wob - 5.85), .05) * (x < 0 || z > -2 ? 1 : 0), line(Math.abs(z - .1 + wob), .045) * (Math.abs(x) > 4.6 && Math.abs(x) < 5.85 ? 1 : 0), line(Math.abs(Math.hypot(x + 5.85, z - .1) + wob - .8), .04) * (x > -5.85 ? 1 : 0))
     }
@@ -125,7 +124,10 @@ const all = new Mesh().add(things).add(ground), o = { key, wide: .014, suns: fas
     paint *= smooth(-.28, .12, fbm(x * 1.6, z * 1.6, 4, 3) + .1) * smooth(-.75, -.1, noise(x * 23, z * 23, 6) + noise(x * 9, z * 9, 3) * .5 + (on && m > 4 ? .5 : .15))
     dirt = Math.max(dirt, .34 * smooth(.12, .5, fbm(x * .9 + 5, z * .9, 11, 4)), .25 * smooth(.3, .6, noise(x * 14, z * 14, 21)))
     for (const c of cracks) if (x > c.box[0] && x < c.box[2] && z > c.box[1] && z < c.box[3]) { let d = 9; for (let s = 0; s + 1 < c.p.length; s++) { const [ax, az] = c.p[s], [bx, bz] = c.p[s + 1], ex = bx - ax, ez = bz - az, t = Math.min(Math.max(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0), 1); d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t) - c.wide * (1 - (s + t) / c.p.length)) } if (d < .03) { const k = smooth(.012, -.006, d); dirt = Math.max(dirt, k * (on ? .55 : .9)); paint *= 1 - k } }
-    out[k] = Math.round(at(sunS, u, v) * 255); out[k + 1] = Math.round(at(skyS, u, v) * 255); out[k + 2] = Math.round(Math.min(Math.max(.5 + paint * .5 - dirt * .5 * (1 - paint), 0), 1) * 255)
+    // No shade of the fence and the wall on the board, and only a soft one beside it.
+    if (on) dirt = 0; else { paint *= .35; dirt *= .6 }
+    const inside = on ? 1 : .35 * smooth(HALF + 1.2, HALF, Math.max(Math.abs(x), Math.abs(z))), sunny = at(sunS, u, v), soft_ = .35 + .65 * sunny
+    out[k] = Math.round((soft_ + (1 - soft_) * inside) * 255); out[k + 1] = Math.round(at(skyS, u, v) * 255); out[k + 2] = Math.round(Math.min(Math.max(.5 + paint * .5 - dirt * .5 * (1 - paint), 0), 1) * 255)
   }
   webp(fileURLToPath(new URL('../public/textures/court.webp', import.meta.url)), out, W, H, ['-q', '86', '-sharp_yuv', '-m', '6'])
 }

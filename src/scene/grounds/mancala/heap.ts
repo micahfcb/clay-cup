@@ -15,7 +15,7 @@ function floor(x: number, z: number): number {
 }
 function fill(cell: number, count: number): Spot[] {
   const store = cell === 6 || cell === 13, [cx, cz] = middle(cell), w = store ? BEACH.store.w : BEACH.pit[0], d = store ? BEACH.store.d : BEACH.pit[1], step = 0.045, places: Spot[] = [], out: Spot[] = []
-  for (let z = -d; z <= d; z += step) for (let x = -w; x <= w; x += step) { const y = floor(cx + x, cz + z); if (rim(cell, cx + x, cz + z) < (store ? 0.8 : 0.72)) places.push([cx + x, y, cz + z]) }
+  for (let z = -d; z <= d; z += step) for (let x = -w; x <= w; x += step) if (rim(cell, cx + x, cz + z) < (store ? 0.8 : 0.72)) places.push([cx + x, floor(cx + x, cz + z), cz + z])
   for (let n = 0; n < count; n++) {
     let best: Spot = [cx, R, cz], cost = Infinity
     for (const [x, y0, z] of places) {
@@ -35,3 +35,5 @@ export function spot(cell: number, n: number): Spot {
   const store = cell === 6 || cell === 13; let h = heaps.get(cell); if (!h) heaps.set(cell, (h = fill(cell, store ? 48 : 18)))
   const s = h[Math.min(n, h.length - 1)]; return [s[0], s[1] - R + Math.max(0, n - h.length + 1) * 0.1, s[2]]
 }
+/** Finds all places while the ground loads, one hollow at a time, so that no move has to wait for them. */
+export async function heapUp() { for (let c = 0; c < 14; c++) if (!heaps.has(c)) { spot(c, 0); await new Promise((done) => setTimeout(done)) } }

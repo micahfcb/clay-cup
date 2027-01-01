@@ -117,7 +117,7 @@ test('every lesson of every game can be finished with its hints', async () => {
         if (v.choose) { match.pick(v.choose.kinds[0]); await pass(1200); continue }
         if (v.held !== null) { match.tap((v.to.find((t) => v.hint?.path.includes(t.cell)) ?? v.to[0]).cell); await pass(1200); continue }
         if (!v.from.length) { await pass(700); continue }
-        if (def.match && v.lesson && JSON.stringify(v.pieces) === JSON.stringify(game.pieces(def.match, v.viewer))) played = true
+        if (def.match && v.lesson && JSON.stringify(v.pieces.map((p) => ({ ...p, id: p.id % 1000 }))) === JSON.stringify(game.pieces(def.match, v.viewer))) played = true
         match.hint(); await pass(5)
         const path = match.view.hint?.path
         assert.ok(path, name)

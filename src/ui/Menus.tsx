@@ -97,7 +97,7 @@ export function Setup({ now }: { now: Now }) {
         </>}
       {now.game === 'chess' && (
         <div className="set" role="radiogroup" aria-label="Pieces">
-          {[false, true].map((classic) => <button key={String(classic)} type="button" role="radio" aria-checked={now.memory.settings.classic === classic} className={`set-key ${now.memory.settings.classic === classic ? 'is-on' : ''}`} onClick={() => { if (now.memory.settings.classic !== classic) director.toggle('classic') }}>{classic ? 'Classic' : 'Players'}</button>)}
+          {[false, true].map((classic) => <button key={String(classic)} type="button" role="radio" aria-checked={now.memory.settings.classic === classic} className={`set-key ${now.memory.settings.classic === classic ? 'is-on' : ''}`} onClick={() => { if (now.memory.settings.classic !== classic) director.toggle('classic') }}><Art name={classic ? 'king-classic' : 'king-players'} />{classic ? 'Classic' : 'Players'}</button>)}
         </div>
       )}
       <Levels level={s.level} pick={(l) => director.choose({ level: l })} away={alone} />

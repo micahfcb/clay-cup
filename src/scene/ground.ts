@@ -24,6 +24,8 @@ export interface Pieces {
   model(kind: string, seat: Seat, kit: Colors, fine: number, /** Of all seats. The stage always gives them. */ kits?: Colors[], /** The look of loose balls that the player chose. */ ball?: Ball): BufferGeometry
   /** Small even turns make a handmade row. In radians. 0 for figures that must look straight ahead. */
   careless: number
+  /** Colour of the emblem, when the usual one would break up the main colour of a side too much. */
+  emblem?(kit: Colors): Colors['mark']
   /** True when pieces look toward the other side, as in chess. */
   facing?: boolean
 }

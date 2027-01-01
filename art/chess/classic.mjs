@@ -48,5 +48,5 @@ const knight = () => {
     { zone: 'ink', make: (fine) => { const m = new Mesh(); for (const x of [-1, 1]) { const q = [x * .08, .885, -.17]; m.place(ball(.022, fine ? 5 : 3, none), [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]) } return m } },
   ]
 }
-king.scale = queen.scale = bishop.scale = rook.scale = knight.scale = 1.05; pawn.scale = 1.08
+king.scale = 0.97; queen.scale = bishop.scale = 1.01; rook.scale = knight.scale = 1.05; pawn.scale = 1.08
 export const CLASSIC = { king, queen, rook, bishop, knight, pawn }

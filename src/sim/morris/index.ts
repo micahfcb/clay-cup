@@ -187,9 +187,12 @@ export const morris: Game<MorrisState, MorrisMove> & Hooks<MorrisState, MorrisMo
     if (cell === null || s.board[cell] < 0) return { name: 'board', rule: 'goal', moves: [], now }
     const seat = seatOf(s.board[cell])
     if (inMill(s.board, cell)) now.push({ rule: 'inMill', cells: [...new Set(MILLS_OF[cell].filter((m) => m.every((c) => seatOf(s.board[c]) === seat)).flat())] })
+    const own = clean(show(seat).filter((x) => x.from === cell))
+    // A player that cannot move now still shows how it goes.
+    const pattern = over || own.length || s.hand[seat] > 0 ? [] : NEXT[cell].map((c) => ({ path: [cell, c], faint: true }))
     return {
       name: 'player', rule: s.hand[seat] > 0 ? 'waitRule' : flies(s, seat) ? 'flyRule' : 'slideRule',
-      moves: clean(show(seat).filter((x) => x.from === cell)), now,
+      moves: [...own, ...pattern], now,
     }
   },
   lessons,

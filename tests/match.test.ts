@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Level, MatchEvent, Player } from '../src/contract.ts'
+import type { Level, MatchEvent, MatchView, Player } from '../src/contract.ts'
 import { canContinue, createMatch, play, type Clock, type MatchOptions, type SavedMatch, type Thinker } from '../src/match/index.ts'
 import { checkers as game, position, type State } from '../src/sim/checkers/index.ts'
 import { pick, rng } from '../src/sim/rng.ts'
 import { chess } from '../src/sim/chess/index.ts'
+import { place } from '../src/sim/chess/rules.ts'
+import { four } from '../src/sim/four/index.ts'
+import { mancala } from '../src/sim/mancala/index.ts'
 import { best, choose, warning } from '../src/sim/search.ts'
 
 const at = (row: number, col: number) => row * 8 + col
@@ -46,6 +49,13 @@ function handThinker() {
   }
   return { thinker, asks }
 }
+/** Thinks for any game. */
+const thinks = (g: any): Thinker => ({
+  warm() {}, stop() {},
+  move: async (s, level, seed) => choose(g, s as any, level, seed, () => false, 200),
+  hint: async (s, seed, _ms, among) => best(g, s as any, seed, () => true, 200, among),
+  warn: async (s, m, seed) => warning(g, s as any, m, seed),
+})
 const quick: Thinker = {
   warm() {}, stop() {},
   move: async (s, level, seed) => choose(game, s as State, level, seed, () => false, 200),
@@ -242,7 +252,7 @@ const gift = position(0, [[at(5, 2), at(7, 0)], [at(3, 4), at(0, 1)]])
 test('level 1 warns before the computer takes, with take-back and keep', async () => {
   const { match, pass } = setup({ saved: savedFrom(gift, ['person', 1]) })
   match.tap(at(5, 2)); match.tap(at(4, 3)); await pass(3000)
-  assert.deepEqual(match.view.warning, { cells: [at(4, 3)] })
+  assert.deepEqual(match.view.warning, { cells: [at(4, 3)], why: 'open' })
   assert.ok(!match.view.thinking)
   match.undo()
   assert.equal(match.view.warning, null)
@@ -523,4 +533,124 @@ test('the end of a match closes the thinker and leaves no timer', () => {
   const s = setup({ seats: seats('person', 1), thinker: { ...quick, close: () => { closed++ } } })
   s.match.stop()
   assert.deepEqual([closed, s.open()], [1, 0])
+})
+
+test('each lesson position has its own pieces, and its steps and events use the same ids', async () => {
+  const { match, events, pass } = setup({ lesson: 1 })
+  const first = match.view.pieces.map((p) => p.id)
+  await pass(3000)
+  assert.deepEqual(match.view.pieces.map((p) => p.id), first, 'the same position keeps its pieces')
+  match.tap(at(5, 2)); match.tap(at(3, 4)); await pass(1500)
+  assert.equal(match.view.lesson?.task, 1)
+  const second = match.view.pieces
+  assert.ok(second.every((p) => !first.includes(p.id)))
+  const mark = events.length
+  match.tap(at(4, 5))
+  assert.ok(second.some((p) => p.id === match.view.held && p.cell === at(4, 5)))
+  match.tap(at(2, 3))
+  const now = events.slice(mark), steps = now.flatMap((e) => (e.type === 'steps' ? e.steps : []))
+  assert.ok(now.some((e) => e.type === 'lift' && e.id === second.find((p) => p.cell === at(4, 5))!.id))
+  await pass(400)
+  assert.deepEqual(play(second, steps), match.view.pieces)
+})
+
+test('a piece that was crowned in the demonstration does not change back', async () => {
+  const { match, pass } = setup({ lesson: game.lessons.findIndex((l) => l.id === 'crown') })
+  const id = match.view.pieces.find((p) => p.cell === at(1, 2))!.id
+  await pass(3000)
+  const man = match.view.pieces.find((p) => p.cell === at(1, 2))!
+  assert.equal(man.kind, 'man')
+  assert.notEqual(man.id, id)
+})
+
+test('en passant: the enemy goes two steps first', async () => {
+  const { match, events, pass } = setup({ game: chess, thinker: thinks(chess), lesson: chess.lessons.findIndex((l) => l.id === 'enPassant') })
+  assert.ok(match.view.pieces.some((p) => p.cell === 12) && !match.view.hint)
+  const enemy = match.view.pieces.find((p) => p.cell === 12)!.id
+  await pass(1400)
+  assert.deepEqual(events.filter((e) => e.type === 'steps').map((e) => e.steps[0]), [{ beat: 0, do: 'move', id: enemy, to: 28, how: 'step' }])
+  assert.deepEqual((match.view as MatchView).hint?.path, [27, 20])
+  await pass(5000)
+  assert.equal(match.view.lesson?.state, 'try')
+  match.tap(27); match.tap(20); await pass(400)
+  assert.ok(!match.view.pieces.some((p) => p.id === enemy))
+})
+
+test('two ways: the rest is played out', async () => {
+  const { match, pass } = setup({ game: four, thinker: thinks(four), lesson: four.lessons.findIndex((l) => l.id === 'two') })
+  const before = match.view.pieces.length
+  await pass(4000)
+  const path = match.view.from.find((c) => c % 7 === 4)!
+  match.tap(path); await pass(400)
+  assert.equal(match.view.pieces.length, before + 1)
+  await pass(2200)
+  assert.equal(match.view.pieces.length, before + 3)
+  const s = [1, 2, 3, 4, 5].map((c) => match.view.pieces.filter((p) => p.seat === 0 && p.cell % 7 === c).length)
+  assert.ok(s.filter(Boolean).length >= 4, 'four in a line')
+  await pass(2000)
+  assert.equal(match.view.lesson?.state, 'done')
+})
+
+test('mancala: an extra turn has a signal, and only then', async () => {
+  const { match, pass } = setup({ game: mancala, seats: seats('person', 'person'), thinker: thinks(mancala) })
+  assert.equal(match.view.extra, null)
+  match.tap(2)
+  assert.equal(match.view.extra, null, 'not while the stones still move')
+  await pass(400)
+  assert.deepEqual([match.view.turn, match.view.extra], [0, { rule: 'extraTurn', cells: [6] }])
+  match.tap(0); await pass(400)
+  assert.deepEqual([match.view.turn, match.view.extra], [1, null])
+})
+
+test('level 1 warns before a won match ends in stalemate', async () => {
+  // Queen to b6 leaves the king in the corner without a move.
+  const start = place('k7/8/8/8/8/1Q6/8/4K3')
+  const open = () => setup({ game: chess, thinker: thinks(chess), saved: { ...savedFrom(start as any, ['person', 1]), game: 'chess' } })
+  const one = open()
+  one.match.tap(41); one.match.tap(17); await one.pass(400)
+  assert.deepEqual(one.match.view.warning, { cells: [0], why: 'stalemate' })
+  assert.equal(one.match.view.result, null)
+  one.match.undo()
+  assert.deepEqual([one.match.view.warning, one.match.view.turn], [null, 0])
+  one.match.tap(41); one.match.tap(17); await one.pass(400)
+  one.match.keepMove()
+  assert.equal((one.match.view as MatchView).result?.why, 'stalemate')
+  const two = setup({ game: chess, thinker: thinks(chess), saved: { ...savedFrom(start as any, ['person', 2]), game: 'chess' } })
+  two.match.tap(41); two.match.tap(17); await two.pass(400)
+  assert.equal(two.match.view.mode, 'over')
+})
+
+test('the short match in a lesson: hint, undo and help work, and help leads back to the same match', async () => {
+  for (const g of [game, chess, four] as any[]) {
+    const { match, pass } = setup({ game: g, thinker: thinks(g), lesson: g.lessons.findIndex((l: any) => l.id === 'match') })
+    for (let i = 0; i < 40 && !match.view.lesson?.free; i++) {
+      assert.equal(match.view.lesson?.free, false)
+      const path = match.view.hint?.path
+      if (match.view.lesson?.state !== 'show' && path) { match.tap(path[0]); if (path.length > 1) match.tap(path[1]) }
+      else if (match.view.lesson?.state !== 'show') match.hint()
+      await pass(1000)
+    }
+    assert.ok(match.view.lesson?.free, g.id)
+    const start = match.view.pieces
+    assert.equal(match.view.canUndo, false)
+    match.hint(); await pass(10)
+    assert.ok(match.view.hint)
+    // Any move will do, not only the hint.
+    const path = [match.view.from[0]]
+    match.tap(path[0]); if (match.view.to.length) { path.push(match.view.to[0].cell); match.tap(path[1]) }
+    await pass(400)
+    if (match.view.warning) match.keepMove()
+    match.help(true); await pass(3000)
+    const during = match.view.pieces
+    match.tap(path.at(-1)!)
+    assert.ok(match.view.explain)
+    match.help(false)
+    assert.deepEqual(match.view.pieces, during)
+    assert.ok(match.view.lesson?.free && match.view.mode === 'lesson')
+    await pass(1500)
+    assert.equal(match.view.turn, 0, `${g.id}: the computer answered`)
+    assert.ok(match.view.canUndo)
+    match.undo()
+    assert.deepEqual(match.view.pieces, start)
+  }
 })

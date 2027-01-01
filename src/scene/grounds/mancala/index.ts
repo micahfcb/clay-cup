@@ -10,7 +10,7 @@ import { ball } from '../../pieces/balls.ts'
 import { RADIUS } from './ball.ts'
 import { numbers } from './digits.ts'
 import { dressing, ink, LABELS, pennant } from './dress.ts'
-import { spot } from './heap.ts'
+import { heapUp, spot } from './heap.ts'
 import { BEACH, middle, rim, sand } from './layout.ts'
 
 export const light: Light = {
@@ -29,7 +29,7 @@ export const pieces: Pieces = {
 }
 const store = (c: Cell) => c === 6 || c === 13
 export async function open(shared: Shared): Promise<Ground> {
-  const [meshes, baked] = await Promise.all([loadMeshes(asset('models/mancala.bin')), loadTexture('textures/mancala.webp', { sharp: 4, down: true })])
+  const [meshes, baked] = await Promise.all([loadMeshes(asset('models/mancala.bin')), loadTexture('textures/mancala.webp', { sharp: 4, down: true }), heapUp()])
   const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [1.25, 0.7] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.9, 0.5] })
   const still = (g: BufferGeometry, m: ShaderMaterial) => { const o = new Mesh(g, m); o.matrixAutoUpdate = false; o.frustumCulled = false; root.add(o); return o }
   still(meshes[0], floor); still(meshes[1], things)
