@@ -165,9 +165,9 @@ const heaviest = (s: DominoState, m: DominoMove): boolean =>
   m.do === 'play' && moves(s).every((x) => x.do !== 'play' || dots(tileOf(s, x.id)) <= dots(tileOf(s, m.id)))
 const lessons: Lesson<DominoState, DominoMove>[] = [
   { id: 'fit', title: 'fitTitle', say: 'fitSay', tasks: [
-    { start: position('33', ['35 12 46', '01 25 66'], '04 11 26'), show: { do: 'play', id: 0, end: 1 } },
-    { start: position('41 15', ['24 36 00', '55 16 02'], '13 22 06') },
-    { start: position('62 24', ['46 13 05', '33 01 12'], '55 03 11') },
+    { find: 'tileRule', start: position('33', ['35 12 46', '01 25 66'], '04 11 26'), show: { do: 'play', id: 0, end: 1 } },
+    { find: 'tileRule', start: position('41 15', ['24 36 00', '55 16 02'], '13 22 06') },
+    { find: 'tileRule', start: position('62 24', ['46 13 05', '33 01 12'], '55 03 11') },
   ] },
   { id: 'draw', title: 'drawTitle', say: 'drawSay', tasks: [
     { start: position('66', ['12 34', '05 16'], '46 02 36'), show: { do: 'draw' } },

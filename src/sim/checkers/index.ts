@@ -273,8 +273,8 @@ const lessons: Lesson<State, Move>[] = [
   {
     id: 'mustJump', title: 'mustJumpTitle', say: 'mustJumpSay',
     tasks: [
-      { start: position(0, [[at(5, 0), at(5, 4), at(6, 7)], [at(4, 3), at(1, 6), at(0, 1)]]), show: mv([at(5, 4), at(3, 2)], [at(4, 3)]) },
-      { start: position(0, [[at(4, 1), at(5, 6), at(7, 4)], [at(3, 2), at(1, 0), at(0, 7)]]) },
+      { find: 'mustJump', start: position(0, [[at(5, 0), at(5, 4), at(6, 7)], [at(4, 3), at(1, 6), at(0, 1)]]), show: mv([at(5, 4), at(3, 2)], [at(4, 3)]) },
+      { find: 'mustJump', start: position(0, [[at(4, 1), at(5, 6), at(7, 4)], [at(3, 2), at(1, 0), at(0, 7)]]) },
     ],
   },
   {
@@ -282,7 +282,7 @@ const lessons: Lesson<State, Move>[] = [
     tasks: [
       { start: position(0, [[at(1, 2)], [at(3, 6), at(0, 7)]]), show: mv([at(1, 2), at(0, 1)]), good: (_s, m) => rowOf(m.path[m.path.length - 1]) === 0 },
       // The king jumps backwards.
-      { start: position(0, [[], [at(3, 4), at(0, 7)]], [[at(2, 3)], []]) },
+      { say: 'kingJumpSay', start: position(0, [[], [at(3, 4), at(0, 7)]], [[at(2, 3)], []]) },
     ],
   },
   {
@@ -313,5 +313,5 @@ export const checkers: Game<State, Move> & Hooks<State, Move> = {
   loud: (_s, m) => m.take.length > 0,
   quick: (s) => movesOf(s, s.turn),
   worth: (kind) => (kind === 'king' ? 1.5 : 1),
-  tune: { random: 0.18, noise: 40, careful: 0.64, spread: 30, slip: 0.1 },
+  tune: { random: 0.17, noise: 40, careful: 0.52, spread: 30, slip: 0.1 },
 }

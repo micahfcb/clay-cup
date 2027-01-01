@@ -15,7 +15,7 @@ const put = (m, at, yaw = 0, scale = 1, pitch = 0, roll = 0) => things.place(m, 
 
 /* Table: seven long planks. The grain runs along x. */
 const planks = ['#7a4f30', '#85583a', '#6e4529', '#80532f', '#754a2c', '#8a5d3b', '#6b4329']
-for (let i = 0; i < 9; i++) { const w = 1.16, z = field[1] + .55 + i * w, look = wood(planks[i % 7], 0, i); const b = block(24.4, .3, w - .025, .03, look, [70, 1, 9], false, { light: true, skip: ['-y', '-x', '+x'] }); for (let k = 0; k < b.uv.length; k += 2) { b.uv[k] = b.uv[k] * .12 + i * .31; b.uv[k + 1] *= 1.5 } table.place(b, [-3, -.15 + (rand() - .5) * .014, z]) }
+for (let i = 0; i < 9; i++) { const w = 1.16, z = field[1] + .55 + i * w, look = wood(planks[i % 7], 0, i); const b = block(28.4, .3, w - .025, .03, look, [80, 1, 9], false, { light: true, skip: ['-y', '-x', '+x'] }); for (let k = 0; k < b.uv.length; k += 2) { b.uv[k] = b.uv[k] * .12 + i * .31; b.uv[k + 1] *= 1.5 } table.place(b, [-5, -.15 + (rand() - .5) * .014, z]) }
 
 /* The cup: a hand-built bowl with two handles and a soccer ball of clay on top. */
 {
@@ -47,8 +47,8 @@ for (let i = 0; i < 46; i++) { const r = .03 + rand() * .05; put(ball(r, 4, clay
 const wall = new Mesh()
 /* The wall behind: warm plaster in the window light, calm, because the name of the game stands on it. A rail of wood below. */
 {
-  const z = -4, c = linear('#6f5245'); wall.skin(112, 34, (u, v) => [-15 + u * 26, -.1 + v * 7, z + .06 * noise(u * 12, v * 4, 2)], { look: (u, v) => ({ c: dim(c, .82 + .22 * fbm(u * 16, v * 5, 4, 3)), gloss: .15 }), uv: (_u, _v, p) => [p[0] * .3, p[1] * .3], flip: true })
-  put(block(26, .34, .12, .03, wood('#5f3b25', 0, 3), [30, 1, 1], false, { light: true, skip: ['-y', '-z'] }), [-2, .17, z + .07])
+  const z = -4, c = linear('#6f5245'); wall.skin(130, 34, (u, v) => [-19 + u * 30, -.1 + v * 7, z + .06 * noise(u * 14, v * 4, 2)], { look: (u, v) => ({ c: dim(c, .82 + .22 * fbm(u * 18, v * 5, 4, 3)), gloss: .15 }), uv: (_u, _v, p) => [p[0] * .3, p[1] * .3], flip: true })
+  put(block(30, .34, .12, .03, wood('#5f3b25', 0, 3), [34, 1, 1], false, { light: true, skip: ['-y', '-z'] }), [-4, .17, z + .07])
 }
 /* Window frame between sun and table: only its shade is seen. */
 { const up = (x, y, z) => { const t = 7; return [x + key[0] / key[1] * t, y + t, z + key[2] / key[1] * t] }; for (const o of [-10.5, 0]) { for (const x of [-4.3, -1.5, 1.4, 4.4]) veil.add(tube([up(o + x + 1.9, 0, -7.4), up(o + x - .6, 0, 3.6)], x === -4.3 || x === 4.4 ? .3 : .09, 4, clay('#ffffff'))); for (const [z, r] of [[-5.4, .09], [-1.9, .09], [1.1, .09], [3.8, .45]]) veil.add(tube([up(o - 5, 0, z), up(o + 5, 0, z)], r, 4, clay('#ffffff'))) }
@@ -59,7 +59,7 @@ const stand = new Mesh(); for (const [, at, , , king] of WORKSHOP.discs) stand.p
 const o = { key, wide: .03, suns: fast ? 12 : 32, skies: fast ? 20 : 64, far: 5 }
 { const all = new Mesh().add(things).add(wall).add(stand).add(veil).add(table); for (const m of [things, wall]) { const { sun, sky } = await bake(all, m.pos, m.nor, { ...o, lift: .012 }); for (let i = 0; i < m.points; i++) { m.surf[i * 4] *= .12 + .88 * sky[i]; m.surf[i * 4 + 1] = sun[i] } } }
 {
-  const W = fast ? 1024 : 1536, H = Math.round(W * field[3] / field[2]), points = [], normals = [], all = new Mesh().add(things).add(wall).add(stand).add(veil); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { points.push(field[0] + (i + .5) / W * field[2], .03, field[1] + (j + .5) / H * field[3]); normals.push(0, 1, 0) }
+  const W = fast ? 1024 : 1792, H = Math.round(W * field[3] / field[2]), points = [], normals = [], all = new Mesh().add(things).add(wall).add(stand).add(veil); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { points.push(field[0] + (i + .5) / W * field[2], .03, field[1] + (j + .5) / H * field[3]); normals.push(0, 1, 0) }
   const { sun, sky } = await bake(all, points, normals, o), out = new Uint8Array(W * H * 3)
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, x = points[k * 3], z = points[k * 3 + 2], dust = .4 * smooth(.1, .5, fbm(x * .7, z * .7, 3, 4)) * smooth(.0, .4, noise(x * 12, z * 12, 4)), stain = .5 * smooth(.3, .55, fbm(x * .5 + 9, z * 1.4, 8, 3)); out[k * 3] = sun[k] * 255; out[k * 3 + 1] = sky[k] * 255; out[k * 3 + 2] = (.5 + (dust > stain ? dust * .35 : -stain * .4)) * 255 }
   webp(fileURLToPath(new URL('../public/textures/workshop.webp', import.meta.url)), out, W, H, ['-q', '82', '-m', '6'])

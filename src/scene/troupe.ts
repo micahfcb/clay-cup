@@ -4,16 +4,20 @@ import type { Seat } from '../contract.ts'
 import type { Pieces, Shared } from './ground.ts'
 import type { Colors } from './kit.ts'
 import { geometry } from './geometry.ts'
-import { ball, mixed } from './mesh.ts'
+import { ball } from './mesh.ts'
 import { clay } from './shade.ts'
 
 /** A piece as it is seen now. `lean`: tilt around x and z. `flat`: height, 1 is normal; the width follows, so that no clay is lost. */
 export type Actor = { kind: string; seat: Seat; pos: Vector3; yaw: number; lean: [number, number]; flat: number; size: number; seed: number; glow: number; dim: number; shown: boolean; /** Drawn a little higher, to be noticed. */ rise: number }
 export const actor = (kind: string, seat: Seat, seed: number): Actor => ({ kind, seat, pos: new Vector3(), yaw: 0, lean: [0, 0], flat: 1, size: 1, seed, glow: 0, dim: 1, shown: true, rise: 0 })
 
-/** Radius of the clay ball that a captured piece becomes. Its kind is '_ball'. */
+/** Radius of the clay ball that a captured piece becomes. Its kind is '_ball'. '_crumb' is a small rough one that flies when somebody wins. */
 export const BALL = 0.17
-const kneaded = (kit: Colors) => geometry(ball(BALL, 9, (p) => { const k = Math.sin(p[0] * 21 + Math.sin(p[1] * 17) * 1.6 + p[2] * 9); return { c: k > 0.35 ? kit.b : k < -0.75 ? kit.trim : mixed(kit.a, kit.b, k > 0.2 ? 0.5 : 0), gloss: 0.5 } }), true)
+/** Mostly the main colour of the club, with a few streaks of the second one. It has no base in the shade, so all of it gets the light that only the top of a piece gets. */
+const kneaded = (kit: Colors, sides = 9) => {
+  const g = geometry(ball(BALL, sides, (p) => { if (sides < 4) return { c: p[1] > 0 ? kit.a : p[0] > 0 ? kit.b : kit.trim, gloss: 0.5 }; const k = Math.sin(p[0] * 17 + Math.sin(p[1] * 15) * 1.5 + p[2] * 8); return { c: k > 0.55 ? kit.b : k < -0.95 ? kit.trim : kit.a, gloss: 0.5 } }), true), surf = g.getAttribute('aSurf')
+  for (let i = 0; i < surf.count; i++) surf.setX(i, 1.55); return g
+}
 
 const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), scale = new Vector3(), place = new Vector3()
 export type Troupe = { root: Object3D; draw(actors: Iterable<Actor>): void; dispose(): void }
@@ -22,8 +26,8 @@ export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fin
   const root = new Group(), sets = new Map<string, { mesh: InstancedMesh; self: InstancedBufferAttribute }>()
   kits.forEach((kit, seat) => {
     const material = clay({ kind: 'piece', relief: shared.clay, emblems: shared.emblems, emblemColor: kit.mark, rough: [1.5, 1.15] })
-    for (const kind of [...pieces.kinds, '_ball']) {
-      const g = kind === '_ball' ? kneaded(kit) : pieces.model(kind, seat as Seat, kit, fine, kits), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
+    for (const kind of [...pieces.kinds, '_ball', '_crumb']) {
+      const g = kind === '_ball' ? kneaded(kit) : kind === '_crumb' ? kneaded(kit, 2) : pieces.model(kind, seat as Seat, kit, fine, kits), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
       self.setUsage(DynamicDrawUsage); mesh.instanceMatrix.setUsage(DynamicDrawUsage); g.setAttribute('aSelf', self); mesh.frustumCulled = false; mesh.count = 0; root.add(mesh); sets.set(`${seat}${kind}`, { mesh, self })
     }
   })

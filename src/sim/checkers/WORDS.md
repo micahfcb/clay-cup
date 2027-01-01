@@ -32,7 +32,8 @@ The rules give only keys. Each key has a line of at most four words, and one sen
 | `mustJumpTitle` | Must jump | Lesson four: when you must jump. |
 | `mustJumpSay` | Find the jump | If you can jump, you must. Find the player that can. |
 | `crownTitle` | Crown | Lesson five: how to get a king. |
-| `crownSay` | Reach the last row | Reach the last row to get a crown. Kings can also go back. |
+| `crownSay` | Reach the last row | Reach the last row to get a crown. |
+| `kingJumpSay` | Kings jump back too | Kings can jump back. |
 | `matchTitle` | Short match | Last lesson: a short match. |
 | `matchSay` | Now you play | Now you play. Take all their players. |
 

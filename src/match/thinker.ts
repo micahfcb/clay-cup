@@ -11,6 +11,8 @@ export interface Thinker {
   warn(state: unknown, move: unknown, seed: number): Promise<Cell[] | null>
   /** Drops all open questions. Their promises stay open for good. */
   stop(): void
+  /** The match is over for good: nothing may stay behind. */
+  close?(): void
 }
 
 export type Ask = { id: number; game: GameId; ms: number } & (
@@ -64,6 +66,7 @@ function inWorker(game: GameId): Thinker {
       open.clear()
       worker?.terminate(); worker = null
     },
+    close() { open.clear(); worker?.terminate(); worker = null },
   }
 }
 

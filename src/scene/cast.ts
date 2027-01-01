@@ -26,10 +26,12 @@ function aroundMiddle(p: Actor, tall: number) { up.set(0, tall / 2, 0).applyEule
 const shortWay = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a))
 /** A kind that lies face down and is turned over. */
 const turnsOver = (a: string, b: string) => a !== b && (a === 'back' || b === 'back')
+type Crumb = Actor & { way: Vector3; born: number; life: number }
 type Dent = { x: number; z: number; r: number; power: number; now: number; age: number }
 
 export class Cast {
   puppets = new Map<number, Puppet>(); balls: Ball[] = []; line = new Line(); dents: Dent[] = []
+  crumbs: Crumb[] = []; private party: { from: number; who: Set<number> } | null = null
   time = 0; captures = 0; sound: (cue: Cue) => void = () => {}
   /** Where the camera leans to, and how much. */ focus = new Vector3(); push = 0; shake = 0
   /** Cells whose top piece shines, in place of a ring. */ lit = new Set<Cell>()
@@ -59,6 +61,7 @@ export class Cast {
 
   /** Puts everything where the rules say. `quick`: without travel, for a new match or a turned board. */
   sync(pieces: Piece[], quick: boolean, bench: boolean) {
+    if (quick) { this.party = null; this.crumbs = [] }
     this.line.clear(); this.now = new Map(pieces.map((p) => [p.id, p])); this.plan.clear()
     const left = new Set(this.puppets.keys()); let loud = true
     for (const p of pieces) {
@@ -78,7 +81,7 @@ export class Cast {
       if (mine.length > want) { const keep = new Set(mine.slice(0, want)); this.balls = this.balls.filter((b) => b.seat !== seat || keep.has(b)) }
     }
   }
-  private ball(seat: Seat, n: number): Ball { const b = actor('_ball', seat, n * 2.3 + seat * 5) as Ball; b.seatNo = seat; b.n = n; b.done = false; b.back = null; b.gone = false; b.yaw = n * 1.9; b.lean = [n * 0.8, n * 1.3]; return b }
+  private ball(seat: Seat, n: number): Ball { const b = actor('_ball', seat, n * 2.3 + seat * 5) as Ball; b.dim = 2; b.seatNo = seat; b.n = n; b.done = false; b.back = null; b.gone = false; b.yaw = n * 1.9; b.lean = [n * 0.8, n * 1.3]; return b }
 
   hold(id: number | null) {
     for (const p of this.puppets.values()) {
@@ -101,6 +104,24 @@ export class Cast {
     const { x, z } = p.base, r = this.ground.pieces.body(p.kind).radius * p.full
     const old = this.dents.findIndex((d) => Math.hypot(d.x - x, d.z - z) < 0.2); if (old >= 0) this.dents.splice(old, 1)
     this.dents.push({ x, z, r, power, now: power * 0.3, age: 0 }); if (this.dents.length > DENTS) this.dents.shift()
+  }
+  /** The winners hop in a wave, and crumbs of clay fly. Takes about 1.5 seconds. A loss stays calm. */
+  cheer(winners: Seat[]) {
+    const who = [...this.puppets.values()].filter((p) => { const seat = this.now.get(p.id)?.seat; return !p.kind.startsWith('dice') && (seat === null || seat === undefined || winners.includes(seat)) }); if (!who.length) return
+    this.party = { from: this.time, who: new Set(who.map((p) => p.id)) }; if (this.calm()) return
+    for (let i = 0; i < 40; i++) {
+      const r = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }, p = who[i % who.length], seat = winners[i % winners.length] ?? 0, c = actor('_crumb', seat, i * 0.7) as Crumb; c.dim = 2
+      c.pos.copy(p.base); c.pos.y += this.ground.pieces.body(p.kind).height; if (this.ground.standing) c.pos.z = this.ground.standing.z + 0.2
+      c.way = new Vector3((r(1) - 0.5) * 3, 3.2 + r(2) * 2.6, (r(3) - 0.5) * 3); c.born = this.time + r(4) * 0.55; c.life = 0.9 + r(5) * 0.35; c.size = 0.01; this.crumbs.push(c)
+    }
+  }
+  /** Height of a winner above its place now, and how flat it is. */
+  private hop(p: Puppet): [number, number] {
+    const g = this.party; if (!g?.who.has(p.id)) return [0, 1]
+    const t = this.time - g.from - clamp((p.base.x + 5) / 10) * 0.45; if (t < 0 || t > 1.05) return [0, 1]
+    if (this.calm()) return [0, 1]
+    const k = (t / 0.35) % 1, n = Math.floor(t / 0.35), high = (this.ground.standing ? 0.07 : 0.42) * (1 - n * 0.25)
+    return [high * 4 * k * (1 - k), held12(k * 0.35) < 0.05 && n ? 0.84 : 1.05]
   }
   /** A turn has passed: the marks get a little weaker. */
   age() { for (const d of this.dents) d.age++ }
@@ -254,7 +275,8 @@ export class Cast {
     for (const p of this.puppets.values()) {
       if (acting(p, this.time)) { awake = true; continue }
       const shine = this.lit.size > 0 && !p.led && !p.held && this.lit.has(p.cell) && this.on(p.cell) === p ? 0.1 : 0
-      if (p.rise !== shine) { p.rise = Math.abs(p.rise - shine) < 0.002 ? shine : toward(p.rise, shine, 14, dt); if (!p.led) p.glow = p.rise * 2.5; awake = true }
+      const [hop, squash] = this.party ? this.hop(p) : [0, 1]
+      if (hop > 0) { p.rise = hop; awake = true } else if (p.rise !== shine) { p.rise = Math.abs(p.rise - shine) < 0.002 ? shine : toward(p.rise, shine, 14, dt); if (!p.led) p.glow = p.rise * 2.5; awake = true }
       const since = held12(this.time - p.landed), frame = Math.round(since * 12)
       if (!p.led) {
         const goal = p.held ? p.drag ?? p.base : p.base, x0 = p.pos.x, z0 = p.pos.z, k = p.drag ? 24 : 18
@@ -263,23 +285,30 @@ export class Cast {
           if (pose) p.lean = [0.15 + clamp(p.speed[1] * 0.055, -0.45, 0.45), -0.07 - clamp(p.speed[0] * 0.055, -0.45, 0.45)] }
         else if (p.pos.y > p.base.y + 0.001) { p.pos.y -= Math.min(p.pos.y - p.base.y, dt * (2.2 + 9 * (this.time - p.rest))); awake = true; if (pose) p.lean = [(p.lean[0] + p.tilt[0]) / 2, (p.lean[1] + p.tilt[1]) / 2]; if (p.pos.y <= p.base.y + 0.001) { p.lean = [...p.tilt]; this.land(p, 0.3, 'putBack') } }
         else { p.pos.y = p.base.y; if (Math.hypot(p.pos.x - goal.x, p.pos.z - goal.z) > 0.002) awake = true; else { p.pos.x = goal.x; p.pos.z = goal.z } }
-        p.flat = frame < SQUASH.length ? 1 + (SQUASH[frame] - 1) * (0.45 + 0.55 * p.hard) : 1; if (frame <= SQUASH.length) awake = true
+        p.flat = frame < SQUASH.length ? 1 + (SQUASH[frame] - 1) * (0.45 + 0.55 * p.hard) : squash; if (frame <= SQUASH.length) awake = true
         const shook = held12(this.time - p.shaken); p.yaw = p.turn + (shook < 0.5 ? Math.sin(shook * 12 * 2.1) * 0.34 * (1 - shook * 2) : 0) + (p.worried ? Math.sin(tick * 2.4) * 0.05 : 0); if (shook < 0.6) awake = true
       }
     }
     for (const d of this.dents) { const goal = d.power * clamp(1 - d.age / 6.5); if (Math.abs(d.now - goal) > 0.004) { d.now = toward(d.now, goal, d.age ? 3 : 16, dt); awake = true } else d.now = goal }
+    if (this.party) { if (this.time - this.party.from > 1.9) this.party = null; else awake = true }
+    for (const c of this.crumbs) {
+      const t = this.time - c.born; if (t < 0) continue
+      const low = this.ground.under(c.pos.x, c.pos.z) + 0.04; c.pos.addScaledVector(c.way, dt); c.way.y -= 11 * dt; if (c.pos.y < low && c.way.y < 0) { c.pos.y = low; c.way.y *= -0.35; c.way.x *= 0.6; c.way.z *= 0.6 }
+      c.lean = [t * 9 + c.seed, t * 7]; c.size = 0.5 * clamp(t * 12) * clamp((c.life - t) * 6)
+    }
+    if (this.crumbs.length) { awake = true; this.crumbs = this.crumbs.filter((c) => this.time - c.born < c.life) }
     this.dents = this.dents.filter((d) => d.now > 0.01 || d.age < 2)
     this.push = Math.max(0, this.push - dt * 1.3); this.shake = Math.max(0, this.shake - dt * 1.8); if (this.push || this.shake) awake = true
     this.awake = awake
   }
 
-  *actors(): Iterable<Actor> { yield* this.puppets.values(); yield* this.balls }
+  *actors(): Iterable<Actor> { yield* this.puppets.values(); yield* this.balls; yield* this.crumbs }
   shade(shades: Shades) {
     let n = 0; for (const f of look.uFlyer.value) f.w = 0
     for (const p of this.puppets.values()) {
       if (!p.shown) continue
       const b = this.ground.pieces.body(p.kind), floor = this.ground.under(p.pos.x, p.pos.z); if (this.ground.standing && p.pos.y > floor + 0.3) continue
-      const k = p.size / Math.sqrt(p.flat); shades.put(p.pos.x, p.pos.z, (b.shade ?? b.radius) * k, p.pos.y - floor, b.height * p.size * p.flat, 1, floor, b.box && [b.box[0] * k, b.box[1] * k, p.yaw])
+      const k = p.size / Math.sqrt(p.flat); shades.put(p.pos.x, p.pos.z, (b.shade ?? b.radius) * k, p.pos.y + p.rise - floor, b.height * p.size * p.flat, 1, floor, b.box && [b.box[0] * k, b.box[1] * k, p.yaw])
       if (p.pos.y > 0.12 && n < FLYERS) look.uFlyer.value[n++].set(p.pos.x, p.pos.y + b.height / 2, p.pos.z, b.radius * 1.05)
     }
     for (const b of this.balls) { const floor = this.ground.under(b.pos.x, b.pos.z); shades.put(b.pos.x, b.pos.z, BALL * 0.8, b.pos.y - BALL - floor, BALL * 1.6, 0.95, floor) }

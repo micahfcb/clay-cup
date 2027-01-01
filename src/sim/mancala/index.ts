@@ -141,7 +141,7 @@ export const mancala: Game<MancalaState, MancalaMove> & Hooks<MancalaState, Manc
   },
   lessons,
   // Measured with scripts/balance.ts.
-  tune: { random: 0.15, noise: 45, miss: 0.2, blur: 60, spread: 70 },
+  tune: { random: 0.22, noise: 75, miss: 0.39, blur: 72, spread: 70 },
   key: (s) => s.turn + s.pits.map((p) => p.length).join(),
   loud: (s, m) => { const cells = sow(s, m.pit); return cells[cells.length - 1] === GOAL[s.turn] || taken(s, m.pit, cells) >= 0 },
   /** Own pits that the other side could take with its next move, when three stones or more are lost. */

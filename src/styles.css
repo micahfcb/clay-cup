@@ -109,7 +109,9 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .boards { position: absolute; z-index: 1; inset: 0; display: flex; gap: 5vh; align-items: flex-end; overflow: auto hidden; padding: 0 max(4vh, calc(50vw - 62vh)) 9vh; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x; }
 .boards::-webkit-scrollbar { display: none; }
 .is-few .boards { justify-content: center; gap: 8vh; padding: 0 0 9vh; }
-.board { flex: none; width: min(58vh, 38vw); scroll-snap-align: center; display: grid; justify-items: center; }
+.board { flex: none; width: min(58vh, 38vw); scroll-snap-align: center; display: grid; justify-items: center; position: relative; }
+.board:focus-visible::after { inset: -2.4vh -1.8vh -2.4vh; border-radius: 4vh; }
+.is-few .board { width: min(70vh, 42vw); } .is-few .board-picture { max-height: 60vh; }
 .board-picture { display: block; width: 100%; height: auto; max-height: 52vh; object-fit: contain; object-position: bottom; transform-origin: 50% 100%; transition: transform 160ms var(--back); filter: drop-shadow(1.2vh .5vh .9vh rgb(25 8 12 / .6)); }
 .board:active .board-picture { transform: scale(.97); transition: none; }
 .nameplate { position: relative; isolation: isolate; margin-top: 6vh; height: 8vh; min-width: 30vh; padding: 0 4.6vh; display: grid; place-items: center; font-size: var(--text-m); white-space: nowrap; color: #3a2010; text-shadow: 0 .05em 0 rgb(255 236 190 / .55); }
@@ -140,8 +142,8 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .mode-key:not(.is-on) .art { filter: saturate(.45) brightness(.72); }
 .levels { grid-area: 3 / 3; justify-self: start; width: min(36vw, 52vh); display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; transition: opacity 160ms; }
 .levels.is-away { opacity: 0; }
-.level { --h: 10vh; width: 100%; height: 9.4vh; display: grid; place-items: center; }
-.level .art { height: 8.8vh; width: auto; }
+.level { --h: 10vh; width: 100%; height: max(9.4vh, 48px); display: grid; place-items: center; }
+.level .art { height: max(8.8vh, 46px); width: auto; }
 .level:active .art { transform: scale(.92); }
 .level-name { grid-column: 1 / 5; line-height: 1; margin: -.6vh 0 1.6vh; font-size: var(--text-s); color: var(--cream); text-shadow: 0 1px 3px rgb(30 15 8 / .8); }
 .learn { grid-area: 4 / 1; justify-self: start; display: flex; align-items: flex-end; }

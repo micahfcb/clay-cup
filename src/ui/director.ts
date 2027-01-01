@@ -3,6 +3,7 @@
  * React only draws `director.now`. Everything else happens here, outside of React.
  */
 import { GAMES } from '../games.ts'
+import { club as clubOf } from '../clubs.ts'
 import type { Cue, GameId, Level, Match, MatchView, Seat, Sound, Stage } from '../contract.ts'
 import { canContinue, createMatch, type SavedMatch } from '../match/index.ts'
 import { createSound } from '../audio/index.ts'
@@ -189,9 +190,15 @@ class Director {
     if (!view || !r || view.lesson) return
     this.cue('whistleEnd')
     const people = view.seats.map((s, i) => (s.player === 'person' ? i : -1)).filter((i) => i >= 0) as Seat[]
+    const won = r.winners.some((w) => people.includes(w)), robot = people.length < view.seats.length
     this.timers.push(
-      setTimeout(() => { const won = r.winners.some((w) => people.includes(w)); this.cue(!r.winners.length ? 'draw' : won ? 'win' : 'loss'); if (won) this.cue('crowdCheer'); this.say(r.why, true) }, 700),
-      setTimeout(() => { if (visit !== this.visit || this.match?.view.mode !== 'over') return; this.stage?.look('over'); this.sound.music('menu'); this.set({ ended: true }) }, 2200),
+      setTimeout(() => {
+        this.cue(!r.winners.length ? 'draw' : won ? 'win' : 'loss'); if (won) this.cue('crowdCheer')
+        const head = !r.winners.length ? 'It is a draw.' : !robot ? `${clubOf(view.seats[r.winners[0]].club).name} wins!` : won ? 'You win!' : 'They win this time.', why = said(view.game, r.why)
+        this.sound.say([head, r.winners.length || !why.includes('draw') ? why : '', !won && robot && r.winners.length ? 'Play again?' : ''].filter(Boolean).join(' '))
+      }, 700),
+      // First the winning line in its glow, and the dance of the winners. Then the card.
+      setTimeout(() => { if (visit !== this.visit || this.match?.view.mode !== 'over') return; this.stage?.look('over'); this.sound.music('menu'); this.set({ ended: true }) }, 3800),
     )
   }
   again(level?: Level) {

@@ -59,19 +59,20 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   /* ---------- Marks on the board ---------- */
   /** The hint steps back while the question mark explains something. */
   const helps = (v: MatchView): v is MatchView & { hint: { path: Cell[] } } => !!v.hint && !v.busy && !v.explain && v.mode !== 'help'
-  const spot = new Vector3(); let near: Cell | null = null, touching: { cell: Cell | null; grabbed: boolean; finger: boolean; rushed: boolean; held: Cell | null } | null = null
+  const spot = new Vector3(); let unsure: { cells: Cell[]; until: number } | null = null, near: Cell | null = null, touching: { cell: Cell | null; grabbed: boolean; finger: boolean; rushed: boolean; held: Cell | null } | null = null
   function mark(kind: number, cell: Cell, power = 1, size = 1) {
     if (!cast || !ground) return; const s = ground.standing, half = (ground.spot?.(cell) ?? ground.size) * size; cast.at(cell, spot)
     if (s) marks.put(kind, spot.x, spot.y + s.up, s.z, half, power, cell, true); else marks.put(kind, spot.x, ground.pose ? Math.max(spot.y, 0) : 0, spot.z, half, power, cell)
   }
   /** True when a mark moves by itself. */
   function paintMarks(): boolean {
+    if (unsure && cast && cast.time > unsure.until) unsure = null
     marks.clear(); let alive = false; const lit = new Set<Cell>(), ring = (kind: number, c: Cell, power = 1) => { if (ground!.shines?.(c)) lit.add(c); else mark(kind, c, power) }
     if (view && ground && cast) {
       const quiet = !view.busy && !view.explain
       if (quiet) for (const c of view.last) mark(MARK.last, c, 0.9)
       if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
-      else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, t.cell === near ? 1.16 : 1); alive = view.to.length > 0 }
+      else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : 1); alive = view.to.length > 0 }
       else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) ring(MARK.from, c)
       if (helps(view)) { for (const c of view.hint.path) ring(MARK.hint, c); alive = true }
       // Check: the king and what attacks it. That a piece must jump is already shown by the glow around it.
@@ -114,7 +115,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     ticket = 0; if (gone || lost) return
     const real = last ? now - last : 16, dt = Math.min(real / 1000, 0.05); last = now
     const fresh = dirty; dirty = false; let fast = false, slow = false
-    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
+    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (unsure) fast = true; if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
     else if (inMenu() && workshop) { const w = workshop.step(dt, settings.reducedMotion); if (w === 'fast') fast = true; else if (w === 'slow') slow = true }
     if (film(dt)) fast = true
     // Quiet marks need only 15 pictures per second.
@@ -189,6 +190,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     const nearest = (cells: Iterable<Cell>, most: number) => { let best: Cell | null = null, d = most; for (const c of cells) { let e = full.get(c); if (e === undefined) { cast!.at(c, a); e = Math.hypot(a.x - p.x, a.z - p.z) + (help ? 0.15 : 0) } if (e < d) { d = e; best = c } } return best }
     return { p, cell: nearest(live, 0.6) ?? nearest(g.cells, 0.75) }
   }
+  /** Targets whose edge is within 0.35 of a square. Two of them when neither is clearly nearer. */
+  function beside(p: Vector3): Cell[] {
+    const g = ground!, s = g.standing, near = targets().map((c) => { cast!.at(c, a); return { c, d: Math.max(Math.abs(a.x - p.x), s ? Math.abs(a.y + s.up - p.y) : Math.abs(a.z - p.z)) - (g.spot?.(c) ?? g.size) } }).filter((t) => t.d < 0.7 * g.size).sort((x, y) => x.d - y.d)
+    return near.filter((t) => t.d - near[0].d < 0.15).slice(0, 2).map((t) => t.c)
+  }
   const ready = () => !!(match && view && cast && ground && !inMenu())
   const targets = () => view!.to.map((t) => t.cell)
   const unlisten = listen(canvas, {
@@ -213,8 +219,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       const t = touching; touching = null; if (!t || t.rushed || !ready()) return
       if (far && t.grabbed) { const p = view!.held === null ? null : cast!.puppets.get(view!.held); near = null; match!.drop(p?.drag ? closest(p.drag, targets(), 1.5) : null); wake(); return }
       const hit = touched(x, y), p = hit.p; let cell = hit.cell
-      // A tap beside a target still counts, unless it is clearly on another piece that can move.
-      if (p && view!.held !== null && !view!.explain && view!.mode !== 'help' && !(cell !== null && (view!.from.includes(cell) || cell === cast!.puppets.get(view!.held)?.cell))) cell = closest(p, targets(), 1.1) ?? cell
+      // A tap beside a target still counts, when it is near its edge and only one is near.
+      if (p && view!.held !== null && !view!.explain && view!.mode !== 'help' && !(cell !== null && (view!.from.includes(cell) || cell === cast!.puppets.get(view!.held)?.cell || targets().includes(cell)))) {
+        const near = beside(p); if (near.length > 1) { const own = cast!.puppets.get(view!.held); if (own) cast!.refuse(own.cell); unsure = { cells: near, until: cast!.time + 0.9 }; wake(); return }
+        cell = near[0] ?? cell
+      }
       match!.tap(cell); wake()
     },
     cancel() { const t = touching; touching = null; near = null; if (t?.grabbed && ready()) match!.drop(null); wake() },
@@ -255,7 +264,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
         else if (e.type === 'steps') { if (cast) cast.play(e.steps, e.done, { line: (cells) => { won = cells } }); else e.done() }
         else if (e.type === 'refuse') cast?.refuse(e.cell)
         else if (e.type === 'turn') cast?.age()
-        else if (e.type === 'over') won = e.result.cells ?? []
+        else if (e.type === 'over') { won = e.result.cells ?? []; const winners = e.result.winners.filter((s) => m.view.seats[s]?.player === 'person'); if (winners.length) cast?.cheer(winners) }
         wake()
       })
       return () => { off(); if (match === m) { match = null; touching = null } }

@@ -259,8 +259,8 @@ test('level 1 warns before the computer takes, with take-back and keep', async (
 
 const winning = position(0, [[at(5, 2)], [at(4, 3)]])
 
-test('the end: result, two wins offer the next level, undo takes the count back', async () => {
-  const one = setup({ saved: savedFrom(winning, ['person', 2], { count: { level: 2, wins: 1, losses: 0 } }) })
+test('the end: result, three wins offer the next level, undo takes the count back', async () => {
+  const one = setup({ saved: savedFrom(winning, ['person', 2], { count: { level: 2, wins: 2, losses: 0 } }) })
   one.match.tap(at(5, 2)); one.match.tap(at(3, 4)); await one.pass(500)
   assert.equal(one.match.view.mode, 'over')
   assert.deepEqual(one.match.view.result?.winners, [0])
@@ -269,7 +269,7 @@ test('the end: result, two wins offer the next level, undo takes the count back'
   assert.ok(one.saved().over && !canContinue(one.saved()))
   one.match.undo()
   assert.equal(one.match.view.mode, 'play')
-  assert.equal(one.saved().count?.wins, 1)
+  assert.equal(one.saved().count?.wins, 2)
   one.match.tap(at(5, 2)); one.match.tap(at(3, 4)); await one.pass(500)
   one.match.again(3)
   assert.equal(one.match.view.seats[1].player, 3)
@@ -352,7 +352,7 @@ test('every lesson can be finished with its own hints, also with help in between
     const { match, pass } = setup({ lesson: index })
     for (let i = 0; i < 200 && match.view.lesson?.state !== 'done'; i++) {
       if (i % 9 === 1) { match.help(true); await pass(700); match.help(false) }
-      if (!match.view.from.length) { await pass(500); continue }
+      if (!match.view.from.length && (match.view.busy || match.view.lesson?.state === 'show' || i % 2)) { await pass(500); continue }
       match.hint(); await pass(5)
       const path = match.view.hint?.path
       if (!path) continue
@@ -454,4 +454,73 @@ test('alert: check and the forced jump, only while a person has to move', async 
   const { match } = setup({ game: chess, seats: seats('person', 'person'), saved })
   assert.equal(match.view.alert?.rule, 'check')
   assert.deepEqual([...match.view.alert!.cells].sort(), [at(0, 4), at(7, 4)], 'the attacker and the king')
+})
+
+test('a lesson waits for the end of the spoken rule, and not for ever', async () => {
+  for (const [until, opens] of [[5000, 5600], [1e9, 9800]] as const) {
+    let silent = false
+    const s = setup({ lesson: 0, speaking: () => !silent })
+    await s.pass(until === 1e9 ? 7500 : until)
+    assert.equal(s.match.view.lesson?.state, 'show')
+    silent = until !== 1e9
+    await s.pass(opens - (silent ? until : 7500))
+    assert.equal(s.match.view.lesson?.state, 'try')
+  }
+})
+
+test('a task can have its own line', async () => {
+  const { match, pass } = setup({ lesson: game.lessons.findIndex((l) => l.id === 'crown') })
+  assert.equal(match.view.lesson?.say, 'crownSay')
+  await pass(3000)
+  match.tap(at(1, 2)); match.tap(at(0, 1)); await pass(2000)
+  assert.equal(match.view.lesson?.task, 1)
+  assert.equal(match.view.lesson?.say, 'kingJumpSay')
+})
+
+test('find the jump: nothing glows until the first wrong tap, and then the rule comes', async () => {
+  const index = game.lessons.findIndex((l) => l.id === 'mustJump')
+  const wrong = setup({ lesson: index }), right = setup({ lesson: index }), idle = setup({ lesson: index })
+  for (const s of [wrong, right, idle]) { await s.pass(3000); assert.equal(s.match.view.lesson?.state, 'try'); assert.deepEqual(s.match.view.from, []) }
+  assert.equal(wrong.match.grab(at(5, 0)), false)
+  wrong.match.tap(at(5, 0))
+  assert.ok(wrong.types().includes('refuse'))
+  assert.deepEqual(wrong.match.view.from, [at(5, 4)])
+  assert.equal(wrong.match.view.lesson?.say, 'mustJump')
+  right.match.tap(at(5, 4))
+  assert.notEqual(right.match.view.held, null)
+  assert.deepEqual(right.match.view.to, [{ cell: at(3, 2), capture: true }])
+  right.match.tap(at(3, 2)); await right.pass(1500)
+  assert.equal(right.match.view.lesson?.task, 1)
+  assert.equal(right.match.view.lesson?.say, 'mustJumpSay')
+  await idle.pass(8100)
+  assert.deepEqual([idle.match.view.hint?.path, idle.match.view.from], [[at(5, 4), at(3, 2)], [at(5, 4)]])
+})
+
+test('without a touch: the hand after 8 s in a lesson, a pulse after 15 s at level 1', async () => {
+  const lesson = setup({ lesson: 0 })
+  await lesson.pass(3000)
+  await lesson.pass(5000)
+  lesson.match.tap(at(0, 1))
+  await lesson.pass(7000)
+  assert.equal(lesson.match.view.hint, null, 'a touch starts the wait again')
+  await lesson.pass(1100)
+  assert.ok(lesson.match.view.hint)
+  const first = setup({ seats: seats('person', 1) }), second = setup({ seats: seats('person', 2) })
+  await first.pass(14000); await second.pass(60000)
+  assert.ok(!first.match.view.nudge && !second.match.view.nudge)
+  await first.pass(1100)
+  assert.ok(first.match.view.nudge)
+  first.match.tap(at(5, 2))
+  assert.ok(!first.match.view.nudge)
+  await first.pass(15100)
+  assert.ok(first.match.view.nudge, 'again with a lifted piece')
+  first.match.help(true)
+  assert.ok(!first.match.view.nudge)
+})
+
+test('the end of a match closes the thinker and leaves no timer', () => {
+  let closed = 0
+  const s = setup({ seats: seats('person', 1), thinker: { ...quick, close: () => { closed++ } } })
+  s.match.stop()
+  assert.deepEqual([closed, s.open()], [1, 0])
 })

@@ -140,7 +140,7 @@ export const four: Game<FourState, FourMove> & Hooks<FourState, FourMove> = {
   },
   lessons,
   // Measured with scripts/balance.ts.
-  tune: { random: 0.48, noise: 230, miss: 0.4, blur: 110, spread: 120 },
+  tune: { random: 0.59, noise: 320, miss: 0.4, blur: 110, spread: 120 },
   key: (s) => s.board.map((id) => owner(id) + 1).join(''),
   loud: () => false,
   why(s, m) {

@@ -40,7 +40,14 @@ export type Explain = {
 /** One short lesson. The coach shows `show`, then the player has to make one of `answers` from `start`, `tasks` times in a row. It cannot be lost. */
 export type Lesson<S, M> = {
   id: string; /** Key in the word list. */ title: string; say: string
-  tasks: { start: S; show?: M; /** Any legal move passes when there are no answers. */ good?: (s: S, m: M) => boolean }[]
+  tasks: {
+    start: S; show?: M
+    /** A line of its own for this task, instead of the one of the lesson. */
+    say?: string
+    /** The player has to find the right piece: nothing glows until the first wrong tap. Then this rule is said. */
+    find?: string
+    /** Any legal move passes when there are no answers. */ good?: (s: S, m: M) => boolean
+  }[]
   /** The last lesson is a short match from this position against level 1. */
   match?: S
 }
@@ -95,6 +102,8 @@ export type MatchView = {
   choose: { kinds: string[] } | null
   /** An urgent rule while a person has to move: 'check' (the king and its attackers) or 'mustJump' (the pieces that must capture). */
   alert: { rule: string; cells: Cell[] } | null
+  /** Level 1, and nobody has touched the board for a while: the pieces in `from` pulse. */
+  nudge: boolean
   canUndo: boolean
   lesson: { index: number; count: number; task: number; tasks: number; say: string; state: 'show' | 'try' | 'again' | 'done' } | null
   result: Result | null; /** What the end screen offers. */ offer: 'up' | 'down' | null

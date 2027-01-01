@@ -8,7 +8,7 @@ const never = () => false
 /** All numbers that set the strength, as chances from 0 to 1. `noise` is in hundredths of a pawn. Tuned with 300 games for each pair. */
 export const TUNE = {
   /** Level 1: sees a mate, overlooks a capture, forgets that a piece can be taken back, just wanders. */
-  one: { mate: 0.3, overlook: 0.4, forget: 0.5, wander: 0.55, noise: 80 },
+  one: { mate: 0.3, overlook: 0.4, forget: 0.5, wander: 0.77, noise: 80 },
   /** Level 2: plays like level 1 for a move, sees a mate, overlooks the answer to a move. */
   two: { easy: 0.72, mate: 0.7, miss: 0.25, noise: 50 },
   /** Level 3: looks three plies ahead, and now and then plays like level 1. Without that, nobody who beats level 2 has a chance. */

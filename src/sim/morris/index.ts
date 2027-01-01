@@ -194,7 +194,7 @@ export const morris: Game<MorrisState, MorrisMove> & Hooks<MorrisState, MorrisMo
   },
   lessons,
   // Measured with scripts/balance.ts.
-  tune: { random: 0.33, noise: 145, miss: 0.45, blur: 145, spread: 250 },
+  tune: { random: 0.5, noise: 170, miss: 0.45, blur: 145, spread: 250 },
   key: (s) => keyOf(s) + s.hand[0] + s.hand[1],
   loud: (_, m) => m.take >= 0,
   quick: movesOf,

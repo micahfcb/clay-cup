@@ -33,6 +33,8 @@ export type MatchOptions = {
   seed?: number
   clock?: Clock
   thinker?: Thinker
+  /** True while the coach speaks. Lessons wait for the end of his line. */
+  speaking?: () => boolean
 }
 
 /** True when there is something to continue. */
@@ -47,8 +49,15 @@ const THINK: Record<Level, number> = { 1: 300, 2: 400, 3: 800, 4: 1200 }
 const WAIT = 600, WAIT_MORE = 300, LATEST = 2000, HINT_TIME = 700, HINT_LATEST = 1500, WARN_LATEST = 800
 /** What the page itself may spend on a plain move, in ms. */
 const QUICK = 4
+/** A lesson waits at most this long for the end of a spoken line, when it was shown and when it was solved. Then the silence. */
+const SPEAK_LATEST = 7000, PRAISE_LATEST = 4000, BREATH = 250, LISTEN = 150
+/** Without a touch: the hand in a lesson, and the pulse of the pieces at level 1. */
+const IDLE_LESSON = 8000, IDLE_MATCH = 15000
 const URGENT = ['check', 'mustJump']
 const isPerson = (p: Player): boolean => p === 'person'
+
+/** The voice belongs to the device, so the page can ask it. Without one, nobody speaks. */
+const voiceSpeaks = (): boolean => { const v = globalThis.speechSynthesis; return !!v && (v.speaking || v.pending) }
 
 /** The pieces after some steps, as the picture shows them. */
 export function play(pieces: Piece[], steps: Step[]): Piece[] {
@@ -67,7 +76,7 @@ export function play(pieces: Piece[], steps: Step[]): Piece[] {
 }
 
 const offerOf = (c: Count | null): 'up' | 'down' | null =>
-  !c ? null : c.wins >= 2 && c.level < 4 ? 'up' : c.losses >= 3 && c.level > 1 ? 'down' : null
+  !c ? null : c.wins >= 3 && c.level < 4 ? 'up' : c.losses >= 3 && c.level > 1 ? 'down' : null
 
 export const createMatch = (options: MatchOptions): Match => new Play(options)
 
@@ -93,6 +102,9 @@ class Play implements Match {
   private played = 0
   private alarm: { state: unknown; alert: MatchView['alert'] } | null = null
   private grabbed = false
+  private speaking: () => boolean
+  private idle: (() => void) | null = null
+  private nudged = false
   private busy = false
   private last: Cell[] = []
   private tip: MatchView['hint'] = null
@@ -117,13 +129,14 @@ class Play implements Match {
   private count: Count | null = null
   private countBefore: Count | null = null
 
-  private lesson: { index: number; task: number; state: 'show' | 'try' | 'again' | 'done'; /** The short match at the end. */ free: boolean; misses: number } | null = null
+  private lesson: { index: number; task: number; state: 'show' | 'try' | 'again' | 'done'; /** The short match at the end. */ free: boolean; misses: number; /** A task of the kind 'find': the answer glows now. */ found: boolean } | null = null
   private current!: MatchView
 
   constructor(o: MatchOptions) {
     this.game = o.game
     this.clock = o.clock ?? realClock
     this.thinker = o.thinker ?? createThinker(o.game)
+    this.speaking = o.speaking ?? voiceSpeaks
     this.seed = o.seed ?? mix(this.clock.now(), 7)
     const turn = o.first ?? 0
     this.seats = o.seats.map((_, i) => ({ ...o.seats[(i + turn) % o.seats.length] }))
@@ -160,7 +173,8 @@ class Play implements Match {
       const same = options.filter((x) => game.path(state, x)[at] === cell)
       to.set(cell, this.shared(same).slice(this.played).some((x) => x.do === 'capture'))
     }
-    const from = ready && !this.played ? [...new Set(game.moves(state).map((m) => game.path(state, m)[0]).filter((c) => c !== undefined))] : []
+    const hidden = this.inTask() && !!this.task?.find && !lesson!.found
+    const from = ready && !this.played && !hidden ? [...new Set(game.moves(state).map((m) => game.path(state, m)[0]).filter((c) => c !== undefined))] : []
     const def = lesson && game.lessons[lesson.index]
     this.current = {
       game: game.id,
@@ -175,9 +189,11 @@ class Play implements Match {
       last: this.last, hint: this.tip, explain: this.told, warning: this.warned,
       undoAsk: this.asking[0] ?? null, choose: choices && { kinds: choices.map((m) => this.kindOf(m)) }, canUndo: this.canUndo(),
       alert: ready && !this.played ? this.urgent() : null,
-      lesson: lesson && def ? { index: lesson.index, count: game.lessons.length, task: lesson.task, tasks: def.tasks.length, say: def.say, state: lesson.state } : null,
+      nudge: ready && this.nudged,
+      lesson: lesson && def ? { index: lesson.index, count: game.lessons.length, task: lesson.task, tasks: def.tasks.length, say: !lesson.free && lesson.found ? this.task!.find! : (!lesson.free && this.task?.say) || def.say, state: lesson.state } : null,
       result: this.ended, offer: this.ended && !lesson ? offerOf(this.count) : null,
     }
+    this.watch()
     this.emit({ type: 'view', view: this.current })
   }
 
@@ -251,10 +267,11 @@ class Play implements Match {
 
   /* ---------- Time ---------- */
 
-  private later(ms: number, run: () => void): void {
+  private later(ms: number, run: () => void): () => void {
     const round = this.round
     const cancel = this.clock.after(ms, () => { this.timers.delete(cancel); if (round === this.round) run() })
     this.timers.add(cancel)
+    return () => { cancel(); this.timers.delete(cancel) }
   }
 
   /** Makes every picture, answer and timer that is under way void. */
@@ -265,6 +282,42 @@ class Play implements Match {
     this.thinker.stop()
     this.busy = false
     this.forget()
+  }
+
+  /** Goes on after the line that is being spoken, or at the limit. */
+  private afterWords(least: number, most: number, run: () => void): void {
+    const began = this.clock.now()
+    const listen = (silent: number) => this.later(LISTEN, () => {
+      const quiet = this.speaking() ? 0 : silent + LISTEN
+      if (quiet >= BREATH || this.clock.now() - began >= most) run()
+      else listen(quiet)
+    })
+    this.later(least, () => (this.speaking() ? listen(0) : run()))
+  }
+
+  /** Starts the wait for a touch again. */
+  private watch(): void {
+    this.idle?.()
+    this.idle = null
+    if (this.nudged || this.tip || !this.ready() || this.choices()) return
+    if (this.lesson) this.idle = this.later(IDLE_LESSON, () => { this.reveal(); this.hint() })
+    else if (this.computerLevel() === 1) this.idle = this.later(IDLE_MATCH, () => { this.nudged = true; this.show() })
+  }
+
+  /** Any touch ends the pulse. */
+  private touched(): void {
+    if (this.stopped) return
+    const nudged = this.nudged
+    this.nudged = false
+    if (nudged) this.show()
+    else this.watch()
+  }
+
+  /** A task to find something: now the answer glows, and the rule is said. */
+  private reveal(): boolean {
+    if (!this.inTask() || !this.task?.find || this.lesson!.found) return false
+    this.lesson!.found = true
+    return true
   }
 
   private forget(): void { this.question++; this.asked = false; this.answer = undefined; this.since = null; this.checking = false; this.found = null }
@@ -473,7 +526,7 @@ class Play implements Match {
     if (this.since === null || this.busy || this.helping) return
     const { state } = this, gone = this.clock.now() - this.since
     const send = (m: () => any) => { if (state === this.state && !this.busy && !this.helping && !this.ended) this.commit(m()) }
-    if (this.answer === undefined) return this.later(Math.max(0, LATEST - gone), () => send(() => this.answer ?? this.quickMove()))
+    if (this.answer === undefined) { this.later(Math.max(0, LATEST - gone), () => send(() => this.answer ?? this.quickMove())); return }
     const wait = WAIT + mix(this.seed, this.moves.length, 3) % WAIT_MORE
     this.later(Math.max(0, wait - gone), () => send(() => this.answer))
   }
@@ -482,6 +535,7 @@ class Play implements Match {
 
   tap(cell: Cell | null): void {
     if (this.stopped) return
+    this.touched()
     if (this.helping) { this.told = this.game.explain(this.state, cell); return this.show() }
     if (this.inTask() && this.lesson!.state === 'show') return this.openTask('try')
     if (!this.ready() || this.choices()) return
@@ -500,9 +554,11 @@ class Play implements Match {
       if (!this.played && this.select(cell)) return
     } else if (this.select(cell)) return
     this.emit({ type: 'refuse', cell })
+    if (this.reveal()) this.show()
   }
 
   grab(cell: Cell): boolean {
+    this.touched()
     if (!this.ready() || this.choices()) return false
     if (this.played) {
       if (cell !== this.stops[this.stops.length - 1]) return false
@@ -588,7 +644,7 @@ class Play implements Match {
     if (move) this.commit(move)
   }
 
-  private dropSelection(): void { this.stops = []; this.played = 0; this.grabbed = false }
+  private dropSelection(): void { this.nudged = false; this.stops = []; this.played = 0; this.grabbed = false }
 
   private putBack(): void {
     if (!this.stops.length) return
@@ -719,7 +775,7 @@ class Play implements Match {
     if (!def) throw new Error(`No lesson ${index} in ${this.game.id}`)
     this.halt()
     this.helping = false
-    this.lesson = { index, task: 0, state: 'try', free: false, misses: 0 }
+    this.lesson = { index, task: 0, state: 'try', free: false, misses: 0, found: false }
     if (def.tasks.length) this.openTask(def.tasks[0].show ? 'show' : 'try')
     else this.openMatchLesson('try')
   }
@@ -738,7 +794,7 @@ class Play implements Match {
       this.later(900, () => this.picture(this.game.steps(task.start, show), () => {
         this.shown = this.game.pieces(this.game.apply(task.start, show), this.viewer)
         this.show()
-        if (!this.helping) this.later(900, () => this.openTask('try'))
+        if (!this.helping) this.afterWords(900, SPEAK_LATEST, () => this.openTask('try'))
       }))
       return
     }
@@ -753,13 +809,13 @@ class Play implements Match {
     if (good && !good(before, m)) { this.lesson!.misses++; this.lesson!.state = 'again' } else this.lesson!.misses = -1
     // Help waits with the next step until it closes.
     this.show()
-    if (!this.helping) this.later(900, () => this.judged())
+    if (!this.helping) this.afterWords(900, PRAISE_LATEST, () => this.judged())
   }
 
   private judged(): void {
     const lesson = this.lesson!, def = this.game.lessons[lesson.index]
     if (lesson.misses >= 0) return this.openTask('again')
-    lesson.misses = 0
+    lesson.misses = 0; lesson.found = false
     if (lesson.task + 1 < def.tasks.length) { lesson.task++; return this.openTask(this.task!.show ? 'show' : 'try') }
     if (def.match !== undefined) return this.openMatchLesson('try')
     lesson.state = 'done'
@@ -798,6 +854,7 @@ class Play implements Match {
     if (this.stopped) return
     this.halt()
     this.stopped = true
+    this.thinker.close?.()
     this.listeners.clear()
   }
 }

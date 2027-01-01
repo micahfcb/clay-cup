@@ -52,9 +52,9 @@ export const lessons: Lesson<State, Move>[] = [
   ], pawnsOnly),
   lesson('check', [
     // Move away, block, capture. In each position only that one way out exists.
-    { start: free('4r3/8/8/8/8/8/8/4K3'), show: go(60, 59) },
-    { start: free('8/8/8/8/3R4/8/5PPP/r5K1'), show: go(35, 59) },
-    { start: free('8/8/8/8/1B6/8/5PPP/4r1K1'), show: go(33, 60) },
+    { find: 'check', start: free('4r3/8/8/8/8/8/8/4K3'), show: go(60, 59) },
+    { find: 'check', start: free('8/8/8/8/3R4/8/5PPP/r5K1'), show: go(35, 59) },
+    { find: 'check', start: free('8/8/8/8/1B6/8/5PPP/4r1K1'), show: go(33, 60) },
   ]),
   lesson('mate', [
     { start: place('6k1/5ppp/8/8/8/8/5PPP/3R2K1'), show: go(59, 3), good: mates },

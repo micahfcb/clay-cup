@@ -90,8 +90,10 @@ void main() {
     vE = aEm;
   #endif
   #ifdef PIECE
-    vUv += aSelf.xy; vSelf = aSelf.zw;
+    vUv += aSelf.xy; vSelf = vec2(aSelf.z, min(aSelf.w, 1.));
     vec2 light = textureLod(uLightMap, fieldAt(p.xyz), 1.).rg;
+    // 2: always in the sun. For balls on a bench, whose own shade lies where their sun ray meets the floor.
+    if (aSelf.w > 1.5) light = vec2(1.);
     vS.y *= light.r; vS.x *= mix(light.g, 1., clamp(p.y * 2.5, 0., 1.)) * (.55 + .45 * smoothstep(-.02, .22, position.y));
     for (int i = 0; i < ${FLYERS}; i++) {
       vec3 to = uFlyer[i].xyz - p.xyz; float a = dot(to, uKey), off = length(to - uKey * a) / max(uFlyer[i].w, .01), s = .2 + .15 * a;
