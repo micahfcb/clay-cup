@@ -6,9 +6,9 @@ import { geometry } from '../../geometry.ts'
 import type { Body, Pieces } from '../../ground.ts'
 import type { Colors } from '../../kit.ts'
 import { block, dim, linear, Mesh, mixed, type V3 } from '../../mesh.ts'
-import { TALL } from './layout.ts'
+import { BUS, TALL } from './layout.ts'
 
-const TAU = Math.PI * 2, W = 0.95, D = 1.95, CREAM = linear('#eadfc4'), SEAM = linear('#6d5b47'), PIT = linear('#a8977a'), BRASS = linear('#dca23a')
+const TAU = Math.PI * 2, W = 0.95, D = 1.95, CREAM = linear('#eadfc4'), SEAM = linear('#6d5b47'), PIT = linear('#a8977a'), BRASS = linear('#dca23a'), GOLD = linear('#ffc21f'), EMPTY = emblemAt('lizard', 0.03, 0.03)
 /** Each number has its own colour, from light to dark as far apart as dark dots on cream allow. The count is what matters. */
 const TINT = ['#000000', '#2372c4', '#cf3f26', '#2b8445', '#7d3c9c', '#c46a10', '#2a3344'].map(linear)
 /** Dots of a half, in steps from its middle. Six lies in two rows along the tile. */
@@ -33,8 +33,19 @@ function body(c: V3, fine: boolean): Mesh {
   for (let i = 0; i < m.em.length; i += 2) [m.em[i], m.em[i + 1]] = EMPTY
   return m
 }
+/**
+ * A bright golden plate below the tile. It lies hidden in the ground. When the stage lifts a tile that may be played, the plate comes out
+ * and frames the tile. Its normals look toward the sun, so that it shines in every light.
+ */
+function halo(side: number, front: number, deep: number): Mesh {
+  const m = new Mesh(), l = Math.hypot(...BUS.key), n = BUS.key.map((v) => v / l) as V3, w = W / 2 + side, d = D / 2 + front, look = { c: GOLD, gloss: 0.2 }
+  const p = [-deep, -0.016].flatMap((y) => [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => m.point([x, y, z], n, look, [0, 0], EMPTY)))
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.idx.push(p[i], p[4 + i], p[4 + j], p[i], p[4 + j], p[j]) }
+  m.idx.push(p[4], p[6], p[5], p[4], p[7], p[6], p[0], p[1], p[2], p[0], p[2], p[3])
+  return m
+}
 function face(a: number, b: number, fine: boolean): Mesh {
-  const m = body(CREAM, fine)
+  const m = body(CREAM, fine).add(halo(0.1, 0.13, 0.08))
   // The groove between the halves, and a brass pin as on old sets.
   m.place(block(W * 0.84, 0.02, 0.04, 0.01, { c: SEAM, gloss: 0.2, sky: 0.6 }, [1, 1, 1], false, { light: true, skip: ['-y'] }), [0, TALL - 0.005, 0])
   m.place(dot(BRASS, 0.075, false), [0, TALL - 0.03, 0]); for (let i = m.points - 1, left = 44; left > 0 && i >= 0; i--, left--) { /* Brass shines and has no patches. */ m.surf[i * 4 + 3] = 1; m.col.splice(i * 3, 3, ...BRASS) }
@@ -45,7 +56,6 @@ function face(a: number, b: number, fine: boolean): Mesh {
   }
   return m
 }
-const EMPTY = emblemAt('lizard', 0.03, 0.03)
 const same = (k: Colors) => k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02)
 /** Kit, frame and emblem. */
 function back(kit: Colors, fine: boolean): Mesh {

@@ -1,12 +1,13 @@
 /** Mancala on the beach: hollows in wet sand, two goals with nets, towels with numbers, the sea behind, a palm above. */
 import { Group, Mesh, type BufferGeometry, type ShaderMaterial } from 'three'
-import type { Cell, Seat } from '../../../contract.ts'
+import type { Ball, Cell, Seat } from '../../../contract.ts'
 import { asset, loadTexture } from '../../assets.ts'
 import { geometry, loadMeshes } from '../../geometry.ts'
 import type { Ground, Pieces, Shared } from '../../ground.ts'
 import { Mesh as Clay } from '../../mesh.ts'
 import { clay, type Light } from '../../shade.ts'
-import { ball, RADIUS } from './ball.ts'
+import { ball } from '../../pieces/balls.ts'
+import { RADIUS } from './ball.ts'
 import { numbers } from './digits.ts'
 import { dressing, ink, LABELS, pennant } from './dress.ts'
 import { spot } from './heap.ts'
@@ -21,9 +22,9 @@ export const pieces: Pieces = {
   // Stones belong to nobody. Any other kind is the cloth of a club, for the menus.
   body: (kind) => (kind === 'stone' ? { radius: RADIUS, height: RADIUS * 1.4, weight: 0.3 } : { radius: 0.66, height: 0.08 }),
   // A menu asks for the stone of one side. It gets the cloth with the emblem, as small as a ball, because a ball wears both kits.
-  model(kind, seat, kit, fine, kits = [kit]) {
+  model(kind, seat, kit, fine, kits = [kit], look = 'clay' as Ball) {
     const one = kits.length < 2 || (kits[0].emblem === kits[1].emblem && kits[0].a.every((x, i) => x === kits[1].a[i]))
-    return geometry(kind !== 'stone' ? pennant(kit, seat) : one ? new Clay().place(pennant(kit, seat), [0, 0.1, 0], 0, 0.31) : ball(kits, fine < 0.9 ? 2 : 3), true)
+    return geometry(kind !== 'stone' ? pennant(kit, seat) : one ? new Clay().place(pennant(kit, seat), [0, 0.1, 0], 0, 0.31) : ball(look, kits, fine < 0.9 ? 2 : 3), true)
   },
 }
 const store = (c: Cell) => c === 6 || c === 13

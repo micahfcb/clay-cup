@@ -50,11 +50,12 @@ export async function open(shared: Shared): Promise<Ground> {
     // The open hand belongs to the viewer, as long as somebody else still hides theirs. At the end, and behind the curtain, the seats stay.
     const open = hands.flatMap((h, s) => (h.some((p) => p.kind !== 'back') ? [s] : [])), hides = hands.some((h, s) => s !== open[0] && h.some((p) => p.kind === 'back'))
     if (open.length === 1 && hides && open[0] !== own) { own = open[0] as Seat; key = ''; wear() }
-    const now = `${line.map((p) => p.cell + p.kind)} ${hands.map((h) => h.map((p) => p.cell)).join('/')} ${kits.length}`; if (now === key) return; key = now; places.clear()
+    const heap = all.reduce((n, p) => n + Number(p.cell === PILE), 0), now = `${line.map((p) => p.cell + p.kind)} ${hands.map((h) => h.map((p) => p.cell)).join('/')} ${kits.length} ${heap}`; if (now === key) return; key = now; places.clear()
     const first = line.findIndex((p) => p.cell === FIRST), c = chain(line.map((p) => p.kind[1] === p.kind[2]), Math.max(first, 0)), left = line.length ? line[0].cell : FIRST + 1
     line.forEach((p, i) => places.set(p.cell, ofChain(c.tiles[i]))); places.set(left - 1, ofChain(c.ends[0])); places.set(line.length ? line[line.length - 1].cell + 1 : FIRST, ofChain(c.ends[1]))
     hands.forEach((h, s) => h.forEach((p, i) => { const q = inHand(where(s), i, h.length), side = Math.abs(Math.sin(q.yaw)) > 0.5; places.set(p.cell, { ...q, half: side ? [q.size, q.size / 2] : [q.size / 2, q.size] }) }))
-    places.set(PILE, { x: BUS.pile, y: 0.05, z: BUS.shelf, yaw: 0, lean: 0, size: BUS.small, half: [0.95, 0.65] })
+    // The ring of the pile lies on top of the towers, because they would cover it.
+    places.set(PILE, { x: BUS.pile, y: heap ? onPile(heap - 1).y + 0.2 : 0.05, z: BUS.shelf, yaw: 0, lean: 0, size: BUS.small, half: [0.95, 0.65] })
   }
   arrange([])
   return {
@@ -62,9 +63,9 @@ export async function open(shared: Shared): Promise<Ground> {
     frame: { half: [6.3, 5.62], top: 0, pitch: BUS.pitch, fill: 0.98, angle: 11, shift: 0 }, focus: [0, 0, 9, 15],
     // Hands stay near the viewer, so a turned board changes nothing here. The stage turns every place, and this turns it back.
     at: (cell, out) => { const p = places.get(cell), s = turned ? -1 : 1; return p ? out.set(p.x * s, p.y, p.z * s) : out.set(0, -40, 0) },
-    spot: (cell) => { const p = places.get(cell); return cell === PILE ? 0.8 : cell >= HAND ? (p?.size ?? 1) * 0.5 : (p?.size ?? 1) * 0.72 },
-    // A tile covers a ring, so the tile itself shines.
-    shines: (cell) => cell >= HAND,
+    spot: (cell) => { const p = places.get(cell); return cell === PILE ? 1 : cell >= HAND ? (p?.size ?? 1) * 0.5 : (p?.size ?? 1) * 0.72 },
+    // A tile covers a ring, so the tile itself shines. The pile has its ring on top.
+    shines: (cell) => cell >= HAND && cell !== PILE,
     pose(p: Piece, all: readonly Piece[], out: Pose) {
       arrange(all); out.still = true
       if (p.cell === PILE) { const q = onPile(p.stack ?? 0); out.pos.set(q.x, q.y, q.z); out.size = BUS.small; out.yaw = 0.05 * Math.sin(p.id * 7.7); return }

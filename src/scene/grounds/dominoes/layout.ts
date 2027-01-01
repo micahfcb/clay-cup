@@ -52,8 +52,8 @@ export function chain(doubles: boolean[], first: number): { tiles: Laid[]; ends:
 }
 /** Places of a hand of `n` tiles: 0 own, 1 left, 2 far, 3 right. */
 export function inHand(where: number, i: number, n: number): { x: number; y: number; z: number; yaw: number; lean: number; size: number } {
-  const fit = (size: number, room: number) => { const step = Math.min(size * 1.05, room / n); return [step, Math.min(size, step / 1.05)] }
-  if (where === 0) { const [step, size] = fit(0.94, 11.1); return { x: (i - (n - 1) / 2) * step, y: BUS.rise, z: BUS.rack, yaw: 0, lean: BUS.lean, size } }
+  const fit = (size: number, room: number, wide = 1.05) => { const step = Math.min(size * wide, room / n); return [step, Math.min(size, step / wide)] }
+  if (where === 0) { const [step, size] = fit(0.94, 11.1, 1.14); return { x: (i - (n - 1) / 2) * step, y: BUS.rise, z: BUS.rack, yaw: 0, lean: BUS.lean, size } }
   if (where === 2) { const [step, size] = fit(BUS.small, 8.2); return { x: -0.9 + (i - (n - 1) / 2) * step, y: 0.05, z: BUS.shelf, yaw: 0, lean: 0, size } }
   const side = where === 1 ? -1 : 1, [step, size] = fit(BUS.small, 3.7)
   return { x: side * 6.88, y: BUS.bench + 0.03, z: -0.05 + side * (i - (n - 1) / 2) * step, yaw: (-side * Math.PI) / 2, lean: 0, size }

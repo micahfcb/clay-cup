@@ -113,7 +113,7 @@ export class Cast {
       // On the one nearest to the middle of all, up to five high and never out of the picture.
       const x = who.reduce((s, p) => s + p.base.x, 0) / who.length, z = who.reduce((s, p) => s + p.base.z, 0) / who.length, tall = (p: Puppet) => this.ground.pieces.body(p.kind).height * p.full
       const foot = [...who].sort((a, b) => Math.hypot(a.base.x - x, a.base.z - z) - Math.hypot(b.base.x - x, b.base.z - z))[0]; let high = tall(foot), n = 0
-      for (const p of [...who].sort((a, b) => a.base.distanceTo(foot.base) - b.base.distanceTo(foot.base)).slice(0, 5)) { if (n && high > 2.2) break; this.party.tower.set(p.id, { place: n++, high: p === foot ? 0 : foot.base.y + high - p.base.y, off: [foot.base.x - p.base.x, foot.base.z - p.base.z] }); if (p !== foot) high += tall(p) }
+      for (const p of [...who].sort((a, b) => a.base.distanceTo(foot.base) - b.base.distanceTo(foot.base)).slice(0, 5)) { if (n && high > 2.5) break; this.party.tower.set(p.id, { place: n++, high: p === foot ? 0 : foot.base.y + high - p.base.y, off: [foot.base.x - p.base.x, foot.base.z - p.base.z] }); if (p !== foot) high += tall(p) }
     }
     for (let i = 0; i < 40; i++) {
       const r = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }, p = who[i % who.length], seat = winners[i % winners.length] ?? 0, c = actor('_crumb', seat, i * 0.7) as Crumb; c.dim = 2
@@ -306,7 +306,7 @@ export class Cast {
       }
     }
     for (const d of this.dents) { const goal = d.power * clamp(1 - d.age / 6.5); if (Math.abs(d.now - goal) > 0.004) { d.now = toward(d.now, goal, d.age ? 3 : 16, dt); awake = true } else d.now = goal }
-    if (this.party) { if (this.time - this.party.from > 1.9) this.party = null; else awake = true }
+    if (this.party) { awake = true; if (this.time - this.party.from > 1.9) this.party = null }
     for (const c of this.crumbs) {
       const t = this.time - c.born; if (t < 0) continue
       const low = this.ground.under(c.pos.x, c.pos.z) + 0.04; c.pos.addScaledVector(c.way, dt); c.way.y -= 11 * dt; if (c.pos.y < low && c.way.y < 0) { c.pos.y = low; c.way.y *= -0.35; c.way.x *= 0.6; c.way.z *= 0.6 }

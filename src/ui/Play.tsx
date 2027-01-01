@@ -64,7 +64,7 @@ export function Play({ now }: { now: Now }) {
   const left = turned(n > 2 ? [1, 0] : [0]), right = turned(n > 3 ? [2, 3] : n > 2 ? [2] : [1]), small = SMALL_PLATES.includes(g) ? 'is-small' : ''
   const ask = v.warning || v.undoAsk !== null
   return (
-    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${g === 'mancala' ? 'has-top' : ''} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
+    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${g === 'mancala' ? 'has-top' : g === 'morris' ? 'has-top has-deck' : ''} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
       {!l && <div className={`corner top left plates ${small}`}>{left.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {!l && <div className={`corner top right plates ${small}`}>{right.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {l && <div className="corner top right pips" aria-label={`Lesson ${l.index + 1} of ${l.count}`}>{Array.from({ length: l.count }, (_, i) => <i key={i} className={(i === l.index ? l.state === 'done' : learned.includes(i)) ? 'is-done' : i === l.index ? 'is-now' : ''} />)}</div>}

@@ -1,7 +1,7 @@
 /** Small pictures for the menus, drawn from the real models in the light of the scene. Transparent around the model. */
 import { Color, Mesh as Model, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, type InstancedMesh, type Object3D, type Texture, type WebGLRenderer } from 'three'
 import { CLUBS, club } from '../clubs.ts'
-import type { Cell, Piece, Seat, Subject } from '../contract.ts'
+import type { Ball, Cell, Piece, Seat, Subject } from '../contract.ts'
 import { EMBLEMS, emblemAt } from './emblems.ts'
 import { geometry } from './geometry.ts'
 import { loadGround, poseOf, type Ground, type Pieces, type Shared } from './ground.ts'
@@ -9,6 +9,7 @@ import { fit } from './camera.ts'
 import { colors } from './kit.ts'
 import { Mesh } from './mesh.ts'
 import { arrow } from './help.ts'
+import { ballPieces, cupPieces } from './looks.ts'
 import { createMarks, createShades, MARK } from './quads.ts'
 import { clay, look, setLight, type Light } from './shade.ts'
 import { actor, createTroupe } from './troupe.ts'
@@ -29,7 +30,7 @@ function plaque(name: string): Mesh {
     { seams: true, look: (_u, v) => ({ c: v * n < 4.8 ? k.mark : k.a, gloss: 0.5 }), part: (_u, v) => (v * n > 5.8 ? 1 : 0), uv: (_u, _v, p) => [p[0], p[2] + p[1]], em: (_u, _v, p, part) => (part ? emblemAt(name, 0.5 + p[0] / 0.84, 0.5 + p[2] / 0.84) : [0, 0]) })
 }
 
-export async function draw(renderer: WebGLRenderer, shared: Shared, white: Texture, subject: Subject, size: number, classic = false): Promise<string> {
+export async function draw(renderer: WebGLRenderer, shared: Shared, white: Texture, subject: Subject, size: number, classic = false, ball?: Ball): Promise<string> {
   const scene = new Scene(), camera = new PerspectiveCamera(16, 1, 0.5, 60), free: (() => void)[] = []; let cut: Vector3[] | null = null, /** Hidden in a second picture, so that heads may stick out over the far edge of the cut. */ alone: Object3D[] = [], light = STUDIO, baked = white, field: [number, number, number, number] = [-50, -50, 100, 100]
   const see = (r: number, mid: number, pitch: number) => { const d = r / Math.sin((8 * Math.PI) / 180), a = (pitch * Math.PI) / 180; camera.position.set(0, mid + Math.sin(a) * d, Math.cos(a) * d); camera.lookAt(0, mid, 0) }
   /** A lesson: the camera goes to the cells that matter, with a clay arrow for the move. Filled to the edge. */
@@ -50,7 +51,7 @@ export async function draw(renderer: WebGLRenderer, shared: Shared, white: Textu
   }
   if ('board' in subject) {
     const place = await loadGround(subject.board, classic), g = await place.open(shared); g.pieces = place.pieces
-    const kits = subject.sides.map(colors), troupe = createTroupe(g.pieces, kits, shared, 0.6, 64), shades = createShades(104), all: Piece[] = subject.pieces ?? g.show.map((s, i) => ({ id: i, ...s })); g.dress?.(kits, false)
+    const kits = subject.sides.map(colors), troupe = createTroupe(g.pieces, kits, shared, 0.6, 64, ball), shades = createShades(104), all: Piece[] = subject.pieces ?? g.show.map((s, i) => ({ id: i, ...s })); g.dress?.(kits, false)
     const actors = all.map((s) => { const o = poseOf(g, s, all, false), a = actor(s.kind, s.seat ?? g.owner?.(s) ?? 0, s.id * 1.37), b = g.pieces.body(s.kind); a.pos.copy(o.pos); a.yaw = o.yaw; a.lean = o.lean; a.size = o.size; const floor = g.under(o.pos.x, o.pos.z); if (!g.standing || o.pos.y < floor + 0.3) shades.put(a.pos.x, a.pos.z, (b.shade ?? b.radius) * o.size, a.pos.y - floor, b.height * o.size, 1, floor, b.box && [b.box[0] * o.size, b.box[1] * o.size, o.yaw]); return a })
     troupe.draw(actors); shades.done(); scene.add(g.root, troupe.root, shades.mesh); light = { ...g.light, grade: [g.light.grade[0], g.light.grade[1], 0, g.light.grade[3]] }; baked = g.baked; field = g.field; free.push(() => { troupe.dispose(); shades.dispose(); g.dispose() })
     if (subject.pieces) near(g, all, subject.arrow ?? []); else {
@@ -60,7 +61,8 @@ export async function draw(renderer: WebGLRenderer, shared: Shared, white: Textu
   } else {
     let pieces: Pieces, kind = 'plaque', side = { club: CLUBS[0].id, away: false }, seat: Seat = 0, r = 0.52, mid = 0.1, pitch = 72
     if ('emblem' in subject) { const name = EMBLEMS.includes(subject.emblem) ? subject.emblem : club(subject.emblem).emblem; side = { club: CLUBS.find((c) => c.emblem === name)!.id, away: false }; pieces = { kinds: [kind], careless: 0, body: () => ({ radius: 0.5, height: 0.2 }), model: () => geometry(plaque(name), true) } }
-    else if (!('game' in subject)) throw new Error('No picture of that yet')
+    else if ('trophy' in subject) { pieces = await cupPieces(subject.level ?? 1); kind = 'cup'; side = { club: subject.trophy, away: false }; pitch = 14 }
+    else if ('ball' in subject) { pieces = await ballPieces(subject.ball); kind = 'ball'; pitch = 40 }
     else { pieces = (await loadGround(subject.game, classic)).pieces; ({ kind, side } = subject); seat = subject.seat ?? 0; const b = pieces.body(kind), tall = b.height + (kind === 'king' && subject.game === 'checkers' ? 0.34 : 0); r = Math.hypot(b.radius, tall / 2) * (kind === 'king' ? 0.94 : 1.04); mid = tall / 2; pitch = tall > b.radius * 2 ? 20 : 50 }
     const kits = Array.from({ length: seat + 1 }, () => colors(side)), troupe = createTroupe({ ...pieces, kinds: [kind] }, kits, shared, 1, 1), a = actor(kind, seat, 3.3); troupe.draw([a]); scene.add(troupe.root)
     // Framed by the real model, so that no crown and no base is cut.

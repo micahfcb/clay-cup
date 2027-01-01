@@ -243,11 +243,13 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 /* Where pieces stand at the side of the board, the coach speaks from the corner, in front of the seats there. */
 .has-small .say { top: var(--t); bottom: auto; width: 20vh; }
 .has-small .say .coach { height: 19vh; margin-bottom: -2vh; }
-.has-small .note { --pad: 1vh .8vh; } .has-small .note b { font-size: 3.1vh; line-height: 1.05; } .has-small .note { font-size: 2.6vh; line-height: 1.05; }
+.has-small .note { --pad: 1vh .8vh; } .has-small .note b { font-size: max(3.1vh, 15px); line-height: 1.05; } .has-small .note { font-size: max(2.6vh, 13px); line-height: 1.05; }
 .has-small.is-talking .plates.left { visibility: hidden; }
 /* In mancala a goal with its number stands at the side, so the coach speaks above the board. */
 .has-top .say { top: 1vh; bottom: auto; width: auto; grid-auto-flow: column; align-items: center; justify-content: start; }
 .has-top .say .coach { height: 18vh; margin: 0 -1vh 0 0; } .has-top .note { width: auto; max-width: 52vh; --pad: 1vh 1.6vh; }
+.has-deck .say { width: calc(var(--strip) - var(--edge) * .5); max-width: 46vh; left: calc(var(--l) * .5); grid-template-columns: auto minmax(0, 1fr); }
+.has-deck .say .coach { height: 15vh; margin-right: -.6vh; } .has-deck .note { --pad: .9vh .8vh; font-size: max(2.6vh, 13px); line-height: 1.05; gap: .3vh; } .has-deck .note b { font-size: max(3vh, 15px); }
 .has-top.is-talking .plates.left { visibility: hidden; }
 .plates { flex-direction: column; gap: 1.6vh; }
 .plates.is-small .plate { width: 16vh; height: 13vh; flex-direction: column; justify-content: center; gap: 0; padding: 1vh; }

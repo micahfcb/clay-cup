@@ -17,6 +17,7 @@ import { createMarks, createShades, MARK } from './quads.ts'
 import { Quality } from './quality.ts'
 import { look, setLight } from './shade.ts'
 import { createTroupe, type Troupe } from './troupe.ts'
+import { createParty, type Party } from './looks.ts'
 import type { Workshop } from './workshop.ts'
 
 type View = Parameters<Stage['look']>[0]
@@ -38,9 +39,13 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
 
   /* ---------- Camera ---------- */
   const shot: Shot = { position: new Vector3(0, 20, 12), target: new Vector3(), angle: 11 }, goal: Shot = { position: new Vector3(0, 20, 12), target: new Vector3(), angle: 11 }, start: Shot = { position: new Vector3(), target: new Vector3(), angle: 11 }; let flight = 1
-  const inMenu = () => at === 'title' || at === 'shelf' || at === 'setup'
+  /** The cup of a won run stands on the table until the next `look`. */
+  let party: Party | null = null, parties = 0, seen: (() => void) | null = null
+  function endParty() { parties++; seen?.(); seen = null; if (party) { scene.remove(party.root); party.dispose(); party = null } }
+  const inMenu = () => !!party || at === 'title' || at === 'shelf' || at === 'setup'
   function aim(jump: boolean) {
-    if (inMenu() && workshop) { const v = workshop.view(at as 'title' | 'shelf' | 'setup', width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = v.angle }
+    if (party) { const v = party.view(width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = v.angle }
+    else if (inMenu() && workshop) { const v = workshop.view(at as 'title' | 'shelf' | 'setup', width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = v.angle }
     else if (ground) {
       const f = ground.frame, v = fit(camera, at === 'over' ? { ...f, pitch: f.pitch - (ground.standing ? 0 : 7), fill: f.fill - 0.03 } : f, width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = f.angle
     } else return
@@ -116,7 +121,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     const real = last ? now - last : 16, dt = Math.min(real / 1000, 0.05); last = now
     const fresh = dirty; dirty = false; let fast = false, slow = false
     if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (unsure) fast = true; if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
-    else if (inMenu() && workshop) { const w = workshop.step(dt, settings.reducedMotion); if (w === 'fast') fast = true; else if (w === 'slow') slow = true }
+    else if (inMenu() && workshop) { const w = (party ?? workshop).step(dt, settings.reducedMotion); if (party) setLight(party.light(workshop.light)); if (w === 'fast') fast = true; else if (w === 'slow') slow = true }
     if (film(dt)) fast = true
     // Quiet marks need only 15 pictures per second.
     if (fast || fresh || now - drawn > 64) { const gap = now - drawn; drawn = now; paint(); if (fast && gap < 250) { fps += (1000 / Math.max(gap, 1) - fps) * 0.08; if (!fresh && quality.frame(gap)) resize() } }
@@ -125,12 +130,12 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   function paint() {
     const menu = inMenu()
     if (ground) ground.root.visible = !menu; if (troupe) troupe.root.visible = !menu; if (help) help.root.visible = !menu; if (workshop) workshop.root.visible = menu
-    if (!menu && cast && troupe) { troupe.draw(cast.actors()); shades.clear(); cast.shade(shades); shades.done() } else if (menu && workshop) { shades.clear(); workshop.shade(shades); shades.done(); marks.clear(); marks.done() }
-    renderer.render(scene, camera); calls = renderer.info.render.calls; triangles = renderer.info.render.triangles
+    if (!menu && cast && troupe) { troupe.draw(cast.actors()); shades.clear(); cast.shade(shades); shades.done() } else if (menu && workshop) { shades.clear(); workshop.shade(shades); party?.shade(shades); shades.done(); marks.clear(); marks.done() }
+    renderer.render(scene, camera); calls = renderer.info.render.calls; triangles = renderer.info.render.triangles; seen?.(); seen = null
   }
   function dress() {
     const place = inMenu() ? workshop : ground; if (!place) return
-    setLight(place.light); look.uLightMap.value = place.baked; look.uField.value.set(...place.field); const f: [number, number, number, number] = inMenu() && workshop ? workshop.focus : ground?.focus ?? [0, 0, 5.4, 12]; look.uFocus.value.set(...f)
+    setLight(party && workshop ? party.light(workshop.light) : place.light); look.uLightMap.value = place.baked; look.uField.value.set(...place.field); const f: [number, number, number, number] = party ? party.focus : inMenu() && workshop ? workshop.focus : ground?.focus ?? [0, 0, 5.4, 12]; look.uFocus.value.set(...f)
   }
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, changed = w !== width || h !== height; width = w; height = h
@@ -142,7 +147,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   /** Where help points at: the floor of a cell, or the middle of it on an upright board. */
   function lifted(c: Cell) { const v = cast!.at(c), s = ground!.standing; if (s) { v.y += s.up; v.z = s.z } return v }
   const benched = () => view?.mode !== 'lesson' && !view?.lesson
-  function build(next: Side[]) { if (!ground || !sharedValue) return; troupe?.dispose(); if (troupe) scene.remove(troupe.root); sides = next.map((s) => ({ ...s })); fine = quality.fine; const kits = sides.map(colors); troupe = createTroupe(ground.pieces, kits, sharedValue, fine, 64); scene.add(troupe.root); ground.dress?.(kits, settings.flip) }
+  function build(next: Side[]) { if (!ground || !sharedValue) return; troupe?.dispose(); if (troupe) scene.remove(troupe.root); sides = next.map((s) => ({ ...s })); fine = quality.fine; const kits = sides.map(colors); troupe = createTroupe(ground.pieces, kits, sharedValue, fine, 64, settings.ball); scene.add(troupe.root); ground.dress?.(kits, settings.flip) }
   let sharedValue: Shared | null = null
   function show(next: MatchView, first: boolean) {
     const before = view; view = next; if (!cast || !ground) return
@@ -244,6 +249,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     renderer.compile(scene, camera); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, camera); renderer.setScissorTest(false); for (const [o, v] of seen) o.visible = v
   }
 
+  let tableNow: Promise<Workshop> | null = null
+  /** The workshop table, loaded once. */
+  const setTable = () => (tableNow ??= shared().then(async (s) => { sharedValue = s; const w = await (await import('./workshop.ts')).createWorkshop(s); if (gone) w.dispose(); else { workshop = w; w.root.visible = false; scene.add(w.root) } return w }).catch((e) => { tableNow = null; throw e }))
   const pictures = new Map<string, Promise<string>>(); let queue: Promise<unknown> = Promise.resolve()
   const stage: Stage = {
     async open(game: GameId, next: Side[], onProgress?: (part: number) => void) {
@@ -270,26 +278,31 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       return () => { off(); if (match === m) { match = null; touching = null } }
     },
     look(next) {
-      const was = inMenu(); at = next
-      if (inMenu() && !workshop) { void shared().then((s) => { sharedValue = s; return import('./workshop.ts').then((w) => w.createWorkshop(s)) }).then((w) => { if (gone || workshop) { w.dispose(); return } workshop = w; scene.add(w.root); if (inMenu()) { dress(); aim(true); film(0); warm(); dress() } else w.root.visible = false; wake() }, (e) => console.error(e)) }
-      dress(); aim(was !== inMenu()); wake()
+      const was = inMenu(), feast = !!party; endParty(); at = next
+      if (inMenu() && !workshop) { void setTable().then((w) => { if (gone) return; if (inMenu()) { dress(); aim(true); film(0); warm(); dress() } else w.root.visible = false; wake() }, (e) => console.error(e)) }
+      dress(); aim(feast || was !== inMenu()); wake()
+    },
+    async celebrate(club, level = 1) {
+      endParty(); const mine = parties; await setTable(); if (gone || mine !== parties || !sharedValue) return
+      const p = await createParty(sharedValue, club, level, quality.fine); if (gone || mine !== parties) { p.dispose(); return }
+      party = p; scene.add(p.root); dress(); aim(true); film(0); warm(); dress(); await new Promise<void>((done) => { seen = done; wake() })
     },
     picture(subject: Subject, size: number) {
-      const classic = settings.classic, key = `${size} ${classic} ${JSON.stringify(subject)}`, old = pictures.get(key); if (old) return old
+      const classic = settings.classic, ball = settings.ball, key = `${size} ${classic} ${'board' in subject ? ball : ''} ${JSON.stringify(subject)}`, old = pictures.get(key); if (old) return old
       // One after the other, with a pause for the screen in between.
-      const made = queue.then(shared).then(async (s) => { await new Promise((r) => setTimeout(r, 0)); if (gone) throw new Error('The stage is closed'); const p = await draw(renderer, s, white, subject, size, classic); dirty = true; return p })
+      const made = queue.then(shared).then(async (s) => { await new Promise((r) => setTimeout(r, 0)); if (gone) throw new Error('The stage is closed'); const p = await draw(renderer, s, white, subject, size, classic, ball); dirty = true; return p })
       queue = made.catch(() => pictures.delete(key)); pictures.set(key, made); return made
     },
     onSound: null, settings: settings as Stage['settings'],
     stats: () => ({ fps: Math.round(fps), calls, triangles, quality: quality.scale < 1 ? `${quality.step} ${quality.scale.toFixed(2)}` : quality.step }),
     dispose() {
       if (gone) return; gone = true; cancelAnimationFrame(ticket); unlisten(); watch.disconnect(); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack); document.removeEventListener('visibilitychange', onShow)
-      shut(); workshop?.dispose(); workshop = null; help?.dispose(); help = null; shades.dispose(); marks.dispose(); white.dispose(); if (sharedValue) for (const t of Object.values(sharedValue)) { t.dispose(); (t.image as ImageBitmap | null)?.close?.() } look.uLightMap.value = null; pictures.clear(); match = null; view = null; renderer.dispose()
+      endParty(); shut(); workshop?.dispose(); workshop = null; help?.dispose(); help = null; shades.dispose(); marks.dispose(); white.dispose(); if (sharedValue) for (const t of Object.values(sharedValue)) { t.dispose(); (t.image as ImageBitmap | null)?.close?.() } look.uLightMap.value = null; pictures.clear(); match = null; view = null; renderer.dispose()
     },
   }
   // A change of a setting is seen at once.
   Object.defineProperty(stage, 'settings', { enumerable: true, get: () => live, set: (v: Stage['settings']) => Object.assign(live, v) })
-  const live = new Proxy(settings, { set(o, k, v) { if (o[k as keyof typeof o] === v) return true; Reflect.set(o, k, v); if (k === 'quality') { quality.want(v); if (ground && quality.fine !== fine && !view?.busy) build(sides); resize() } if (k === 'flip' && ground) { ground.dress?.(sides.map(colors), settings.flip); if (view) show(view, true) }; wake(); return true } })
+  const live = new Proxy(settings, { set(o, k, v) { if (o[k as keyof typeof o] === v) return true; Reflect.set(o, k, v); if (k === 'quality') { quality.want(v); if (ground && quality.fine !== fine && !view?.busy) build(sides); resize() } if (k === 'ball' && ground && !view?.busy) build(sides); if (k === 'flip' && ground) { ground.dress?.(sides.map(colors), settings.flip); if (view) show(view, true) }; wake(); return true } })
   if (import.meta.env.DEV) Object.assign(window, { __stage: stage, __scene: { renderer, get cast() { return cast }, get view() { return view }, camera } })
   resize(); return stage
 }

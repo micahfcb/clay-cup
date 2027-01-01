@@ -21,20 +21,28 @@ const SHARE: [number, number][][] = [[], [[0, 0]], [[-0.24, 0.08], [0.24, -0.08]
 /** Figures turn a little toward the camera, so that faces and shirts can be seen. `way` is -1 on a turned board, where the stage adds half a turn. */
 const look = (dx: number, dz: number, way: number) => (way < 0 ? Math.atan2(-dx, -dz + 0.45) + Math.PI : Math.atan2(dx, dz + 0.45))
 
-const PLAIN: V3[] = ['#cfc6b0', '#bdb49c', '#8f8873', '#e6dfca'].map(linear)
-function wear(g: BufferGeometry, zones: Uint8Array, kits: Colors[], flip: boolean, floor: boolean) {
-  const c = g.getAttribute('color') as BufferAttribute, earth = linear('#a98f66')
-  const table = [0, 1, 2, 3].map((corner) => { const real = flip ? (corner + 2) % 4 : corner, k = kits.length === 2 ? (real % 2 ? undefined : kits[real / 2]) : kits[real]; return (k ? [k.a, k.pattern === 'plain' ? mixed(k.a, k.mark, 0.16) : k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02) ? k.trim : k.b, k.trim, k.mark] : PLAIN).map((x) => (floor ? mixed(x, earth, 0.06) : x)) })
+/** A seat that nobody plays has no cloth: its lane is pressed into the grass, and its benches are bare wood. In the order of the kit: a, b, trim, mark. */
+const BARE: V3[] = ['#3f6a2c', '#467231', '#3f6a2c', '#7c9a4c'].map(linear)
+type Cloth = { mesh: BufferGeometry; zones: Uint8Array; all: Uint32Array; /** For each triangle: its corner when it is cloth, or -1 when it stays as a mark in the grass. */ cloth: Int8Array; floor: boolean }
+/** An empty seat leaves out everything above the ground, and the cloth on its first place, where the sand shows. */
+function read(mesh: BufferGeometry, floor: boolean): Cloth {
+  const zones = Uint8Array.from((mesh.getAttribute('color') as BufferAttribute).array as Float32Array, (v) => Math.round(Math.sqrt(v) * 255)), all = Uint32Array.from(mesh.index!.array), at = mesh.getAttribute('position') as BufferAttribute
+  const cloth = Int8Array.from({ length: all.length / 3 }, (_, t) => { const p = all[t * 3], c = Math.round(zones[p * 3 + 1] / 60), first = onWay(c * 13); return !floor || Math.hypot(at.getX(p) - first.x, at.getZ(p) - first.z) < 0.62 ? c : -1 })
+  return { mesh, zones, all, cloth, floor }
+}
+function wear({ mesh, zones, all, cloth, floor }: Cloth, kits: Colors[], flip: boolean) {
+  const c = mesh.getAttribute('color') as BufferAttribute, earth = linear('#a98f66'), worn = [0, 1, 2, 3].map((corner) => { const real = flip ? (corner + 2) % 4 : corner; return kits.length === 2 ? (real % 2 ? undefined : kits[real / 2]) : kits[real] })
+  const table = worn.map((k) => (k ? [k.a, k.pattern === 'plain' ? mixed(k.a, k.mark, 0.16) : k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02) ? k.trim : k.b, k.trim, k.mark].map((x) => (floor ? mixed(x, earth, 0.06) : x)) : BARE))
   for (let i = 0; i < c.count; i++) { const to = table[Math.round(zones[i * 3 + 1] / 60)][Math.round(zones[i * 3] / 60)], k = (zones[i * 3 + 2] / 127.5) * (floor ? 0.66 : 0.9); c.setXYZ(i, to[0] * k, to[1] * k, to[2] * k) }
   c.needsUpdate = true
+  const index = mesh.index!; let n = 0; cloth.forEach((corner, t) => { if (corner >= 0 && !worn[corner]) return; for (let k = 0; k < 3; k++) index.setX(n++, all[t * 3 + k]) }); mesh.setDrawRange(0, n); index.needsUpdate = true
 }
-const read = (g: BufferGeometry) => Uint8Array.from((g.getAttribute('color') as BufferAttribute).array as Float32Array, (v) => Math.round(Math.sqrt(v) * 255))
 
 export async function open(shared: Shared): Promise<Ground> {
   const [meshes, baked] = await Promise.all([loadMeshes(asset('models/ludo.bin')), loadTexture('textures/ludo.webp', { sharp: 4, down: true })])
-  const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [0.8, 0.7] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.85, 0.5] }), zones = [read(meshes[2]), read(meshes[3])]
+  const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [0.8, 0.7] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.85, 0.5] }), cloths = [read(meshes[2], true), read(meshes[3], false)]
   root.add(new Mesh(meshes[0], floor), new Mesh(meshes[1], things), new Mesh(meshes[2], floor), new Mesh(meshes[3], things)); for (const m of root.children) { m.matrixAutoUpdate = false; m.frustumCulled = false }
-  wear(meshes[2], zones[0], [], false, true); wear(meshes[3], zones[1], [], false, false)
+  for (const c of cloths) wear(c, [], false)
   let way = 1
   const facing = (dx: number, dz: number) => look(dx, dz, way)
   const benches = [0, 1, 2, 3].flatMap((c) => [0, 1, 2, 3].map((n) => yard(c, n)))
@@ -54,7 +62,7 @@ export async function open(shared: Shared): Promise<Ground> {
       const mates = all.filter((x) => x.cell === p.cell), n = Math.min(mates.length, 4); if (n < 2) return
       const i = mates.findIndex((x) => x.id === p.id), s = SHARE[n][Math.max(i, 0) % 4]; out.pos.x += s[0]; out.pos.z += s[1] * DEEP; out.size = n === 2 ? 0.8 : 0.7
     },
-    dress(kits, flip) { way = flip ? -1 : 1; wear(meshes[2], zones[0], kits, flip, true); wear(meshes[3], zones[1], kits, flip, false) },
+    dress(kits, flip) { way = flip ? -1 : 1; for (const c of cloths) wear(c, kits, flip) },
     owner: () => 0,
     pace: { step: { long: 0.26, next: 0.24, high: 0.34 } },
     rest: (seat, n, out) => { const [x, z] = yard(seat * 2 % 4, n % 4); return out.set(x, BENCH, z) },

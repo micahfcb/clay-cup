@@ -62,7 +62,7 @@ for (let c = 0; c < 4; c++) {
   const e = onWay((c * 13) % 52), turnIn = (q) => [e.x + e.dz * q[0] + e.dx * q[1], e.z - e.dx * q[0] + e.dz * q[1]]
   const from = shirts.pos.length; slab(shirts, (u, v) => { const a = (u - .5) * .8, b = (v - .5) * .8, k = 1 - .1 * (a * a * b * b) * 30; return turnIn([a * k, b * k]) }, 6, 6, (_p, q) => kit(c, q < .09 ? 3 : 0, q < .03 ? .7 : 1, .3)); for (let i = from; i < shirts.pos.length; i += 3) shirts.pos[i + 1] += .012
   // Towels on the bench.
-  for (let n = 0; n < 4; n++) { const [x, z] = yard(c, n); cloth.place(block(.68, .035, c % 2 ? .7 : .66, .015, (p) => kit(c, Math.abs(p[0]) > .25 ? 3 : 0, 1, .15), [6, 1, 2], false, { light: true, skip: ['-y'] }), [x, LOW + LUDO.bench + .004, z], (rand() - .5) * .08) }
+  for (let n = 0; n < 4; n++) { const [x, z] = yard(c, n); cloth.place(block(.68, .035, c % 2 ? .7 : .66, .015, (p) => kit(c, Math.abs(p[0]) > .25 ? 3 : Math.abs(p[0]) < .1 ? 1 : 0, 1, .15), [10, 1, 2], false, { light: true, skip: ['-y'] }), [x, LOW + LUDO.bench + .004, z], (rand() - .5) * .08) }
 }
 note('kits')
 /* ---------- Benches ---------- */
@@ -108,8 +108,9 @@ note('blades')
 for (const m of [things, cloth]) for (let i = 0; i < m.pos.length; i += 3) { const [x, y, z] = [m.pos[i], m.pos[i + 1], m.pos[i + 2]]; if (y < .06) continue; m.pos[i] += noise(x * 1.3, z * 1.3, y * 2 + 1) * .012; m.pos[i + 2] += noise(x * 1.3, z * 1.3, y * 2 + 30) * .012 }
 
 /* ---------- Light ---------- */
-const all = new Mesh().add(things).add(ground).add(shirts).add(cloth), o = { key, wide: .022, suns: fast ? 12 : 32, skies: fast ? 20 : 64, far: 3 }, lit = new Mesh().add(all).add(veil)
-for (const m of [things, cloth]) { const { sun, sky } = await bake(lit, m.pos, m.nor, { ...o, lift: .012 }); for (let i = 0; i < m.points; i++) { m.surf[i * 4] = (m.surf[i * 4] ?? 1) * (.12 + .88 * sky[i]); m.surf[i * 4 + 1] = sun[i] } }
+// Towels and flags go away when nobody plays a seat, so the wood below them must not keep their shadow.
+const all = new Mesh().add(things).add(ground).add(shirts).add(cloth), o = { key, wide: .022, suns: fast ? 12 : 32, skies: fast ? 20 : 64, far: 3 }, lit = new Mesh().add(all).add(veil), bare = new Mesh().add(things).add(ground).add(shirts).add(veil)
+for (const m of [things, cloth]) { const { sun, sky } = await bake(m === things ? bare : lit, m.pos, m.nor, { ...o, lift: .012 }); for (let i = 0; i < m.points; i++) { m.surf[i * 4] = (m.surf[i * 4] ?? 1) * (.12 + .88 * sky[i]); m.surf[i * 4 + 1] = sun[i] } }
 {
   const W = fast ? 1024 : 2048, H = Math.round(W * field[3] / field[2]), w = W >> 1, h = H >> 1, points = [], normals = [], occluder = new Mesh().add(things).add(cloth).add(veil)
   const near = new Float32Array(w * h), along = new Float32Array(w * h)

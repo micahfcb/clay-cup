@@ -4,7 +4,7 @@
  * The stage turns the cells by half a turn when the player turns the board. The scenery and the sun stay.
  */
 import { Vector3, type BufferGeometry, type Object3D, type ShaderMaterial, type Texture } from 'three'
-import type { Cell, GameId, Piece, Seat } from '../contract.ts'
+import type { Ball, Cell, GameId, Piece, Seat } from '../contract.ts'
 import type { Frame } from './camera.ts'
 import type { Colors } from './kit.ts'
 import type { Field, Light } from './shade.ts'
@@ -21,7 +21,7 @@ export interface Pieces {
   kinds: string[]
   body(kind: string): Body
   /** One closed model with its base at y 0. `fine`: 1 for high quality, 0.6 for low. Use `geometry(mesh, true)`. */
-  model(kind: string, seat: Seat, kit: Colors, fine: number, /** Of all seats. The stage always gives them. */ kits?: Colors[]): BufferGeometry
+  model(kind: string, seat: Seat, kit: Colors, fine: number, /** Of all seats. The stage always gives them. */ kits?: Colors[], /** The look of loose balls that the player chose. */ ball?: Ball): BufferGeometry
   /** Small even turns make a handmade row. In radians. 0 for figures that must look straight ahead. */
   careless: number
   /** True when pieces look toward the other side, as in chess. */

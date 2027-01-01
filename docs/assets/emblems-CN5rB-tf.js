@@ -1,0 +1,1 @@
+var e=[`lizard`,`lion`,`arrow`,`umbrella`,`shipwheel`,`clock`,`pretzel`,`bolt`,`balloon`,`zebra`,`moon`,`flame`];function t(t,n,r){let i=Math.max(e.indexOf(t),0),a=e=>Math.min(Math.max(e,.012),.988);return[(i%4+a(n))/4,1-(Math.floor(i/4)+a(r))/3]}export{t as n,e as t};

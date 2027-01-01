@@ -1,6 +1,6 @@
 /** All pieces on the board, drawn as copies: one draw call for each kind and side. The stage sets the pose of each actor. */
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, type Object3D, Group } from 'three'
-import type { Seat } from '../contract.ts'
+import type { Ball, Seat } from '../contract.ts'
 import type { Pieces, Shared } from './ground.ts'
 import type { Colors } from './kit.ts'
 import { geometry } from './geometry.ts'
@@ -22,12 +22,12 @@ const kneaded = (kit: Colors, sides = 9) => {
 const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), scale = new Vector3(), place = new Vector3()
 export type Troupe = { root: Object3D; draw(actors: Iterable<Actor>): void; dispose(): void }
 
-export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fine: number, most: number): Troupe {
+export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fine: number, most: number, look?: Ball): Troupe {
   const root = new Group(), sets = new Map<string, { mesh: InstancedMesh; self: InstancedBufferAttribute }>()
   kits.forEach((kit, seat) => {
     const material = clay({ kind: 'piece', relief: shared.clay, emblems: shared.emblems, emblemColor: kit.mark, rough: [1.5, 1.15] })
     for (const kind of [...pieces.kinds, '_ball', '_crumb']) {
-      const g = kind === '_ball' ? kneaded(kit) : kind === '_crumb' ? kneaded(kit, 2) : pieces.model(kind, seat as Seat, kit, fine, kits), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
+      const g = kind === '_ball' ? kneaded(kit) : kind === '_crumb' ? kneaded(kit, 2) : pieces.model(kind, seat as Seat, kit, fine, kits, look), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
       self.setUsage(DynamicDrawUsage); mesh.instanceMatrix.setUsage(DynamicDrawUsage); g.setAttribute('aSelf', self); mesh.frustumCulled = false; mesh.count = 0; root.add(mesh); sets.set(`${seat}${kind}`, { mesh, self })
     }
   })
