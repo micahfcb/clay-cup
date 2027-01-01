@@ -62,7 +62,9 @@ export function createParty(shared: Shared, club: string, level: Level, fine: nu
     // A bow before the jump, up with a turn, a little too high, then slowly around.
     const h = held12(t), bow = clamp(h / 0.45), up = clamp((h - 0.5) / 0.85), over = up + 0.16 * Math.sin(up * Math.PI) * up
     lift = easeInOut(clamp((t - 0.5) / 1)); star.pos.y = up > 0 ? HOME.high * over + (up === 1 ? 0.035 * Math.sin((t - 1.35) * 1.5) : 0) : 0
-    star.flat = up > 0 ? 1 + 0.12 * Math.sin(Math.PI * up) : 1 - 0.14 * Math.sin(Math.PI * bow * 0.72); star.yaw = Math.PI * 2 * easeInOut(up) + Math.max(0, t - 1.6) * 0.5
+    star.flat = up > 0 ? 1 + 0.12 * Math.sin(Math.PI * up) : 1 - 0.14 * Math.sin(Math.PI * bow * 0.72); const round = Math.max(0, t - 1.6) * 0.5
+    // It lingers while an emblem looks at the viewer, and passes the ears faster.
+    star.yaw = Math.PI * 2 * easeInOut(up) + round - 0.38 * Math.sin(round * 2)
   }
   troupe.draw([star])
   return {

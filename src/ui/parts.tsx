@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { club } from '../clubs.ts'
 import type { Cue, Level, Subject } from '../contract.ts'
 import { director } from './director.ts'
+import { LEVEL_NAMES } from './words.ts'
 import { SIGN_COLS, SIGN_ORDER, type SignName } from './signs.ts'
 
 const ROWS = Math.ceil(SIGN_ORDER.length / SIGN_COLS)
@@ -44,7 +45,7 @@ export const Art = ({ name, className = '' }: { name: string; className?: string
 export const open = (d: HTMLDialogElement | null) => { if (d && !d.open) { d.showModal(); (d.querySelector<HTMLElement>('[aria-checked=true]') ?? d.querySelector<HTMLElement>('.is-main'))?.focus() } }
 const made = new Map<string, Promise<string>>()
 /** A render of the real model. Until it is there, a plain lump keeps the place. */
-export function Picture({ of, size, className = '', style }: { of: Subject; size: number; className?: string; style?: CSSProperties }) {
+export function Picture({ of, size, className = '', style, or }: { of: Subject; size: number; className?: string; style?: CSSProperties; /** A picture from public/ui while the stage has none. */ or?: string }) {
   const key = JSON.stringify([of, size, director.now.memory.settings.classic]), [src, setSrc] = useState<{ key: string; url: string } | null>(null), ready = director.now.stageReady
   useEffect(() => {
     let here = true
@@ -52,11 +53,19 @@ export function Picture({ of, size, className = '', style }: { of: Subject; size
     if (!stage) return
     let p = made.get(key)
     if (!p) { p = stage.picture(of, size); made.set(key, p); p.catch(() => made.delete(key)) }
-    p.then((url) => { if (here) setSrc({ key, url }) }, (e) => console.warn('No picture', e))
+    p.then((url) => { if (here) setSrc({ key, url }) }, (e) => { if (!or) console.warn('No picture', e); else if (here) setSrc({ key, url: art(or) }) })
     return () => { here = false }
   }, [key, ready])
   return <span className={`picture ${className}`} style={style}>{src && <img key={src.url.length + key} src={src.url} alt="" draggable={false} />}</span>
 }
+const LEVELS: Level[] = [1, 2, 3, 4]
+/** The four whistles that choose how strong the computer plays. Without `pick` they only show it. */
+export const Levels = ({ level, pick, away }: { level: Level; pick?: (l: Level) => void; away?: boolean }) => (
+  <div className={`levels ${away ? 'is-away' : ''}`} role="radiogroup" aria-label="How strong" inert={away || !pick}>
+    {LEVELS.map((l) => <button key={l} type="button" role="radio" aria-checked={level === l} aria-label={LEVEL_NAMES[l]} className="level" onClick={() => pick?.(l)}><Art name={l <= level ? 'whistle-on' : 'whistle'} /></button>)}
+    <span className="level-name">{LEVEL_NAMES[level]}</span>
+  </div>
+)
 export const Whistles = ({ level }: { level: Level }) => <span className="whistles" aria-hidden="true">{[1, 2, 3, 4].map((i) => <Art key={i} name={i <= level ? 'whistle-on' : 'whistle'} />)}</span>
 export type Mood = 'talk' | 'point' | 'cheer' | 'think'
 export const Coach = ({ mood }: { mood: Mood }) => <Art key={mood} name={`coach-${mood}`} className="coach" />

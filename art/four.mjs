@@ -18,12 +18,12 @@ const part = (name, make) => { const a = things.triangles + far.triangles + grou
 const put = (m, at, yaw = 0, scale = 1, pitch = 0, roll = 0) => things.place(m, at, yaw, scale, pitch, roll)
 
 /* ---------- The panel: seven lanes of clay with six rolled holes each ---------- */
-const PANEL = linear('#636c67'), RIM = linear('#747e78'), DISH = linear('#727569')
+const PANEL = linear('#5f6f6a'), RIM = linear('#70827b'), DISH = linear('#63796f')
 part('panel', () => {
   for (let lane = 0; lane < 7; lane++) {
     const tone = 1 + (rand() - .5) * .05
     for (let row = 0; row < 6; row++) {
-      const cx = lane - 3, cy = FOOT + .5 + row, off = [(rand() - .5) * .012, (rand() - .5) * .012], phase = rand() * 9
+      const cx = lane - 3, cy = FOOT + .5 + row, off = [0, 0], phase = 0
       // [kind, place, depth, zone]: s is the share of the way from the edge of the cell to the rim, r is a radius.
       const line = [['s', 0, 0, 0], ['s', .18, 0, 0], ['s', .6, 0, 0], ['r', .486, .002, 0], ['r', .476, .02, 1], ['r', .455, .024, 1], ['r', HOLE, -.03, 2], ['r', HOLE + .004, BACK - FRONT, 2], ['r', .4, -.47, 3], ['r', .24, -.6, 3], ['r', 0, -.62, 3]], n = line.length - 1
       const at = (u, v) => {
@@ -33,7 +33,7 @@ part('panel', () => {
         // A seam between the lanes, and clay that was pressed by hand.
         return [cx + x, cy + y, FRONT + z - .035 * smooth(.455, .5, Math.abs(x)) + .008 * noise((cx + x) * 2.3, (cy + y) * 2.3, 4) * (i > 5 ? 0 : 1)]
       }
-      things.skin(24, n, at, { seams: true, flip: true, look: (_u, v) => { const zone = line[Math.min(Math.floor(v * n), n - 1)][3]; return { c: zone === 1 ? dim(RIM, tone) : zone === 2 ? dim(PANEL, .8 * tone) : zone === 3 ? DISH : dim(PANEL, tone), gloss: zone === 3 ? 0 : .3 } }, uv: (_u, _v, p) => { return p[2] < FRONT - .02 ? [.31, .31] : [p[0] * .9 + lane * .37, p[1] * .9 + p[2]] } })
+      things.skin(24, n, at, { seams: true, flip: true, look: (_u, v) => { const zone = line[Math.min(Math.floor(v * n), n - 1)][3]; return { c: zone === 1 ? dim(RIM, tone) : zone >= 2 ? DISH : dim(PANEL, tone), gloss: zone >= 2 ? 0 : .3 } }, uv: (_u, _v, p) => { return p[2] < FRONT - .02 ? [.31, .31] : [p[0] * .9 + lane * .37, p[1] * .9 + p[2]] } })
     }
   }
 })
@@ -161,15 +161,19 @@ part('sky', () => {
 })
 
 /* ---------- Made by hand: nothing is quite straight ---------- */
-for (let i = 0; i < things.pos.length; i += 3) { const [x, y, z] = [things.pos[i], things.pos[i + 1], things.pos[i + 2]], k = Math.abs(x) < 3.6 && z > -.5 && z < .5 ? .25 : 1; things.pos[i] += noise(x * 1.1, y * 1.1, z * 1.3 + 1) * .03 * k; things.pos[i + 1] += noise(x * 1.1, y * 1.1, z * 1.3 + 40) * .02 * k }
+for (let i = 0; i < things.pos.length; i += 3) { const [x, y, z] = [things.pos[i], things.pos[i + 1], things.pos[i + 2]], k = Math.abs(x) < 3.56 && y > FOOT - .05 && y < FOOT + 6.05 && z > -.7 && z < .5 ? 0 : 1; things.pos[i] += noise(x * 1.1, y * 1.1, z * 1.3 + 1) * .03 * k; things.pos[i + 1] += noise(x * 1.1, y * 1.1, z * 1.3 + 40) * .02 * k }
 
 /* ---------- Light ---------- */
 /** The floodlight is aimed at the goal. Away from it, evening wins. */
 const pool = (x, y, z) => .2 + .8 * Math.exp(-((Math.max(Math.abs(x) - 4.6, 0) / 3.4) ** 2) - (Math.max(-z - 2.4, 0) / 4.2) ** 2)
 const o = { key, wide: .02, suns: fast ? 10 : 28, skies: fast ? 20 : 64, far: 2.2 }, all = new Mesh().add(things).add(ground)
 { const { sun, sky } = await bake(all, things.pos, things.nor, { ...o, lift: .012 }); for (let i = 0; i < things.points; i++) { things.surf[i * 4] *= .12 + .88 * sky[i]; things.surf[i * 4 + 1] = sun[i] * pool(things.pos[i * 3], 0, things.pos[i * 3 + 2]) }
-  // An empty hole is one even tone with a soft shade under its upper edge. Shade that falls in from the side would look like a mark.
-  for (let i = 0; i < things.points; i++) { const [x, y, z] = things.pos.slice(i * 3, i * 3 + 3), row = Math.round(y - FOOT - .5), dx = x - Math.round(x), dy = y - FOOT - .5 - row; if (Math.abs(x) > 3.48 || row < 0 || row > 5 || z > FRONT - .02 || z < -.7 || Math.hypot(dx, dy) > HOLE + .035) continue; if (z < BACK + .03) { things.nor[i * 3] = things.nor[i * 3 + 1] = 0; things.nor[i * 3 + 2] = 1 } things.surf[i * 4] = .9 - .3 * smooth(.1, .42, dy); things.surf[i * 4 + 1] = .62 - .3 * smooth(.1, .42, dy) } }
+  // All holes are the same: one even tone, and a soft shade under the upper edge. Shade that falls in from the side would look like a mark.
+  for (let i = 0; i < things.points; i++) {
+    const [x, y, z] = things.pos.slice(i * 3, i * 3 + 3), row = Math.round(y - FOOT - .5), dx = x - Math.round(x), dy = y - FOOT - .5 - row, r = Math.hypot(dx, dy); if (Math.abs(x) > 3.49 || row < 0 || row > 5 || z < -.7 || r > .48) continue
+    if (r < HOLE + .012) { const under = smooth(.1, .42, dy); things.nor[i * 3] = things.nor[i * 3 + 1] = 0; things.nor[i * 3 + 2] = 1; things.surf[i * 4] = .9 - .3 * under; things.surf[i * 4 + 1] = .62 - .3 * under } else { things.surf[i * 4] = .9; things.surf[i * 4 + 1] = .85 }
+  }
+}
 {
   const W = fast ? 1024 : 2048, H = Math.round(W * field[3] / field[2]), w = W >> 1, h = H >> 1, points = [], normals = []
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { points.push(field[0] + (i + .5) / w * field[2], .05, field[1] + (j + .5) / h * field[3]); normals.push(0, 1, 0) }

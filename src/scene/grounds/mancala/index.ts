@@ -1,4 +1,4 @@
-/** Mancala on the beach: hollows in wet sand, two goals with nets, towels with numbers, the sea behind, a palm above. */
+/** Mancala on the beach: dark hollows in calm sand, a ring, a long cloth with numbers and a goal in the colour of each side, the sea behind. */
 import { Group, Mesh, type BufferGeometry, type ShaderMaterial } from 'three'
 import type { Ball, Cell, Seat } from '../../../contract.ts'
 import { asset, loadTexture } from '../../assets.ts'
@@ -14,7 +14,7 @@ import { spot } from './heap.ts'
 import { BEACH, middle, rim, sand } from './layout.ts'
 
 export const light: Light = {
-  key: BEACH.key, keyColor: [3.1, 2.62, 1.86], sky: [0.34, 0.6, 0.86], bounce: [0.34, 0.46, 0.5], front: [0.22, 0.25, 0.25], rim: [0.5, 0.66, 0.66], haze: [0.55, 0.78, 0.8],
+  key: BEACH.key, keyColor: [3.1, 2.62, 1.86], sky: [0.4, 0.55, 0.72], bounce: [0.36, 0.42, 0.44], front: [0.22, 0.25, 0.25], rim: [0.5, 0.66, 0.66], haze: [0.55, 0.78, 0.8],
   shadeTint: [0.95, 0.97, 1.12], lightTint: [1.03, 1, 0.95], grade: [1.06, 1.14, 0.28, 0.56],
 }
 export const pieces: Pieces = {
@@ -24,7 +24,7 @@ export const pieces: Pieces = {
   // A menu asks for the stone of one side. It gets the cloth with the emblem, as small as a ball, because a ball wears both kits.
   model(kind, seat, kit, fine, kits = [kit], look = 'clay' as Ball) {
     const one = kits.length < 2 || (kits[0].emblem === kits[1].emblem && kits[0].a.every((x, i) => x === kits[1].a[i]))
-    return geometry(kind !== 'stone' ? pennant(kit, seat) : one ? new Clay().place(pennant(kit, seat), [0, 0.1, 0], 0, 0.31) : ball(look, kits, fine < 0.9 ? 2 : 3), true)
+    return geometry(kind !== 'stone' ? pennant(kit, seat) : one ? new Clay().place(pennant(kit, seat), [0, 0.1, 0], 0, 0.31) : ball(look, fine < 0.9 ? 2 : 3), true)
   },
 }
 const store = (c: Cell) => c === 6 || c === 13
@@ -44,7 +44,7 @@ export async function open(shared: Shared): Promise<Ground> {
     show: Array.from({ length: 48 }, (_, i) => ({ kind: 'stone', seat: null, cell: i < 24 ? i >> 2 : (i >> 2) + 1, stack: i % 4 })),
     at: (cell, out) => { const [x, z] = middle(cell); return out.set(x, 0, z) },
     pose(p, _all, out) { out.pos.set(...spot(p.cell, p.stack ?? 0)); out.yaw = Math.sin(p.id * 7.7) * 3 },
-    spot: () => 0.71, sows: true,
+    spot: () => 0.86, sows: true,
     outline: [[-6.3, 0, -3.15], [6.3, 0, -3.15], [6.3, 0, 3.15], [6.3, -0.16, 3.15], [-6.3, -0.16, 3.15], [-6.3, 0, 3.15]],
     /** A hollow, or the towel with its number. */
     touch({ x, z }, cells) {

@@ -8,7 +8,7 @@ export const YARD = {
   /** Where a new piece appears beside the grid. */
   tray: [2.2, 0.5] as [number, number],
   /** Toward the sun of the late morning: high, from the right, through the leaves of a tree. */
-  key: [0.56, 0.84, 0.44] as [number, number, number],
+  key: [0.3, 0.9, 0.36] as [number, number, number],
   /** Part of the yard with baked light: smallest x and z, width and depth. */
   field: [-5.6, -2.3, 11.2, 4.5] as [number, number, number, number],
 }

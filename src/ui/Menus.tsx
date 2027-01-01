@@ -2,25 +2,26 @@
 import { file } from '../files.ts'
 import { useEffect, useRef, useState } from 'react'
 import { CLUBS } from '../clubs.ts'
-import type { Level, Seat, Side, Subject } from '../contract.ts'
+import type { Seat, Side, Subject } from '../contract.ts'
 import { buildId } from '../shell.js'
 import { loadGame } from '../sim/index.ts'
+import { CupKey } from './Cups.tsx'
 import { director, games, type Now } from './director.ts'
 import { face, lessonFace, SEATS } from './faces.ts'
 import { dress } from './kits.ts'
 import type { Memory } from './memory.ts'
-import { Art, Bar, clubName, Coach, Key, open, Picture, Sign } from './parts.tsx'
-import { GAME_NAMES, LEVEL_NAMES, line } from './words.ts'
+import { Art, Bar, clubName, Coach, Key, Levels, open, Picture, Sign } from './parts.tsx'
+import { GAME_NAMES, line } from './words.ts'
 
 const withGames = () => director.go(games.length > 1 ? 'shelf' : 'setup')
 export function Title({ now }: { now: Now }) {
-  const waiting = director.waiting, many = games.length > 1, last = many && now.memory.game === now.game ? now.game : null
+  const inCup = now.memory.inCup && !!now.memory.cup.run, waiting = inCup || director.waiting, many = games.length > 1, last = many && now.memory.game === now.game ? now.game : null
   return (
     <main className="screen title">
       <h1 aria-label="Clay Cup"><Art name="title" className="lettering" /></h1>
       <div className="title-keys">
         {waiting
-          ? <><Bar main className="big" sign="play" label="Continue" onPress={() => director.resume()} autoFocus /><Bar sign={many ? undefined : 'again'} label={many ? 'All games' : 'New match'} onPress={withGames} /></>
+          ? <><Bar main className="big" sign="play" label="Continue" onPress={() => (inCup ? director.resumeCup() : director.resume())} autoFocus /><Bar sign={many ? undefined : 'again'} label={many ? 'All games' : 'New match'} onPress={withGames} /></>
           : <><Bar main className="big" sign="play" label="Play" onPress={withGames} autoFocus />{last && <Bar sign="again" label={GAME_NAMES[last]} onPress={() => director.go('setup')} />}</>}
       </div>
       <div className="corner top right"><Key sign="settings" label="Settings" className="small" onPress={() => director.openSettings(true)} /></div>
@@ -51,13 +52,13 @@ export function Shelf({ now }: { now: Now }) {
         ))}
       </div>
       <div className="corner top left"><Key sign="back" label="Back" cue="back" onPress={() => director.go('title')} /></div>
+      {import.meta.env.DEV && <CupKey now={now} />}
       {more[0] && <div className="corner side left"><Key sign="back" label="Games before" className="small" onPress={() => step(-1)} /></div>}
       {more[1] && <div className="corner side right"><Key sign="next" label="More games" className="small" onPress={() => step(1)} /></div>}
     </main>
   )
 }
 
-const LEVELS: Level[] = [1, 2, 3, 4]
 /** One side of the match: its piece in the kit, and its name. In games for up to four teams it also says who plays. */
 function Bench({ seat, side, now, change, many }: { seat: Seat; side: Side; now: Now; change: () => void; many: boolean }) {
   const team = director.setup.teams[seat]
@@ -99,10 +100,7 @@ export function Setup({ now }: { now: Now }) {
           {[false, true].map((classic) => <button key={String(classic)} type="button" role="radio" aria-checked={now.memory.settings.classic === classic} className={`set-key ${now.memory.settings.classic === classic ? 'is-on' : ''}`} onClick={() => { if (now.memory.settings.classic !== classic) director.toggle('classic') }}>{classic ? 'Classic' : 'Players'}</button>)}
         </div>
       )}
-      <div className={`levels ${alone ? 'is-away' : ''}`} role="radiogroup" aria-label="How strong" inert={alone}>
-        {LEVELS.map((l) => <button key={l} type="button" role="radio" aria-checked={s.level === l} aria-label={LEVEL_NAMES[l]} className="level" onClick={() => director.choose({ level: l })}><Art name={l <= s.level ? 'whistle-on' : 'whistle'} /></button>)}
-        <span className="level-name">{LEVEL_NAMES[s.level]}</span>
-      </div>
+      <Levels level={s.level} pick={(l) => director.choose({ level: l })} away={alone} />
       <div className="learn">
         <Coach mood="point" />
         <Bar sign="learn" label="Learn" onPress={() => director.go('lessons')} />
@@ -141,7 +139,7 @@ export function Lessons({ now }: { now: Now }) {
   const done = now.memory.learned[now.game] ?? [], next = titles.findIndex((_, i) => !done.includes(i))
   return (
     <main className="screen lessons">
-      <div className="corner top left"><Key sign="back" label="Back" cue="back" onPress={() => director.go('setup')} /></div>
+      <div className="corner top left"><Key sign="back" label="Back" cue="back" onPress={() => director.back()} /></div>
       <h2 className="heading">{GAME_NAMES[now.game]}</h2>
       {titles.length > 0 && (
         <div className={`tray ${titles.length > 8 ? 'is-long' : titles.length === 4 ? 'is-four' : ''}`}>

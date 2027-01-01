@@ -1,5 +1,5 @@
 /** The words that all games share. A line has at most four words. The second text is spoken. The words of one game are in lines.ts. */
-import type { GameId, Level } from '../contract.ts'
+import type { Ball, Dance, GameId, Level } from '../contract.ts'
 import { LINES } from './lines.ts'
 
 type Words = Record<string, [line: string, said: string]>
@@ -8,6 +8,10 @@ export const GAME_NAMES: Record<GameId, string> = {
   ludo: 'Ludo', reversi: 'Reversi', morris: 'Nine men’s morris', tictactoe: 'Tic-tac-toe',
 }
 export const LEVEL_NAMES: Record<Level, string> = { 1: 'First steps', 2: 'Easy', 3: 'Medium', 4: 'Hard' }
+
+export const ROUND_NAMES = ['Quarter-final', 'Semi-final', 'Final']
+export const BALL_NAMES: Record<Ball, string> = { clay: 'Clay', sun: 'Sun', marble: 'Marble', night: 'Night', candy: 'Candy', gold: 'Gold' }
+export const DANCE_NAMES: Record<Dance, string> = { hop: 'Hop', wave: 'Wave', spin: 'Spin', tower: 'Tower' }
 
 /** The same in every game. The names of the hints come from the shared search. */
 const shared: Words = {

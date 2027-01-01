@@ -58,6 +58,10 @@ export interface Ground {
   focus?: [number, number, number, number]
   /** Half the size of the mark on this cell, when cells differ. */
   spot?(cell: Cell): number
+  /** How high a lifted piece goes, when the usual height would hide what stands behind it. */
+  lift?: number
+  /** Strength of the glow around what can be touched, 1 without it. Less where nearly every cell glows. */
+  glow?: number
   /** True where a ring would be hidden by the piece. There the piece itself rises a little and glows. */
   shines?(cell: Cell): boolean
   /** Wears the colours of the sides. Called after opening, when sides change, when the board is turned, and for the menu picture. */

@@ -2,8 +2,7 @@
 import type { Ball } from '../../contract.ts'
 import type { Pieces } from '../ground.ts'
 import { geometry } from '../geometry.ts'
-import { ball as patched, RADIUS, skinned } from '../grounds/mancala/ball.ts'
-import type { Colors } from '../kit.ts'
+import { RADIUS, skinned } from '../grounds/mancala/ball.ts'
 import { add, cross, linear, Mesh, mixed, RELIEF, unit, type V3 } from '../mesh.ts'
 
 const TAU = Math.PI * 2, r = RADIUS, AXES: V3[] = [[0, 1, 0], [0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0], [0, -1, 0]]
@@ -24,12 +23,12 @@ function globe(nu: number, nv: number, band: (i: number, v: number) => V3, gloss
   return new Mesh().skin(nu, nv, (u, v) => { const b = (Math.min(Math.max(v, 0), 1) - 0.5) * Math.PI + wave * Math.sin(u * TAU * 2) * Math.sin(v * Math.PI), a = u * TAU + twist * (v - 0.5) * TAU; return [Math.cos(a) * Math.cos(b) * r, Math.sin(b) * r + r, Math.sin(a) * Math.cos(b) * r] },
     { seams: true, look: (u, v) => ({ c: band(Math.floor(u * nu), v), gloss, sky: low(Math.sin((v - 0.5) * Math.PI)) }), uv: (u, v) => [u * TAU * r, v * Math.PI * r] })
 }
-const C = { orange: linear('#e8591c'), sun: linear('#ffd23c'), cream: linear('#f8edd6'), night: linear('#2c3a9c'), dusk: linear('#4a57c4'), star: linear('#ffe48a'), sea: linear('#0f8f86'), foam: linear('#d8f2e4'), deep: linear('#0a5b6b'), pink: linear('#ee5a95'), sugar: linear('#fdeef0'), brass: linear('#ffc93a'), old: linear('#f0921e') }
+const C = { orange: linear('#e8591c'), sun: linear('#ffd23c'), cream: linear('#f8edd6'), night: linear('#4a5fe0'), dusk: linear('#6f83f2'), star: linear('#ffe48a'), tan: linear('#dcb787'), sea: linear('#1fb3a4'), foam: linear('#e4f8ec'), deep: linear('#158a94'), pink: linear('#ee5a95'), sugar: linear('#fdeef0'), brass: linear('#ffc93a'), old: linear('#f0921e') }
 
 /** Base at y 0, radius as in mancala. `n`: 2 for low quality, 3 for high. */
-export function ball(look: Ball, kits: Colors[], n = 3): Mesh {
+export function ball(look: Ball, n = 3): Mesh {
   const fine = n > 2
-  if (look === 'clay') return patched(kits, n)
+  if (look === 'clay') return skinned((five) => ({ c: five ? C.tan : C.cream, gloss: 0.55 }), n)
   if (look === 'gold') return skinned((five) => ({ c: five ? C.old : C.brass, gloss: 1, metal: five ? 0.75 : 0.6 }), n)
   if (look === 'candy') return globe(fine ? 24 : 16, fine ? 14 : 10, (i) => (Math.floor(i / (fine ? 3 : 2)) % 2 ? C.sugar : C.pink), 1, 0.55)
   if (look === 'marble') return globe(fine ? 28 : 18, fine ? 16 : 11, (_i, v) => { const k = Math.floor(v * (fine ? 16 : 11)) / (fine ? 16 : 11); return [C.deep, C.sea, C.foam, C.sea, C.deep, C.foam, C.sea, C.foam, C.sea][Math.min(8, Math.floor(k * 9))] }, 1, 0, 0.42)
@@ -45,4 +44,4 @@ export function ball(look: Ball, kits: Colors[], n = 3): Mesh {
   AXES.forEach((a, i) => star(a, 0.56, i * 0.7)); for (const a of [[1, 1, 1], [-1, 1, 1], [1, 1, -1], [-1, 1, -1]] as V3[]) star(a, 0.3, a[0]); return m
 }
 /** For the pictures of the menus. */
-export const ballPieces = (look: Ball): Pieces => ({ kinds: ['ball'], careless: 0, body: () => ({ radius: RADIUS, height: RADIUS * 2 }), model: (_kind, _seat, kit, fine, kits = [kit]) => geometry(ball(look, kits, fine < 0.9 ? 2 : 3), true) })
+export const ballPieces = (look: Ball): Pieces => ({ kinds: ['ball'], careless: 0, body: () => ({ radius: RADIUS, height: RADIUS * 2 }), model: (_kind, _seat, _kit, fine) => geometry(ball(look, fine < 0.9 ? 2 : 3), true) })

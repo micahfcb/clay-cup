@@ -297,7 +297,7 @@ export class Cast {
       if (!p.led) {
         const goal = p.held ? p.drag ?? p.base : p.base, x0 = p.pos.x, z0 = p.pos.z, k = p.drag ? 24 : 18
         p.pos.x = toward(p.pos.x, goal.x, k, dt); p.pos.z = toward(p.pos.z, goal.z, k, dt)
-        if (p.held) { p.pos.y = toward(p.pos.y, p.base.y + LIFT, 34, dt); p.speed = [toward(p.speed[0], (p.pos.x - x0) / Math.max(dt, 1e-3), 14, dt), toward(p.speed[1], (p.pos.z - z0) / Math.max(dt, 1e-3), 14, dt)]; awake ||= !!p.drag || Math.abs(p.pos.y - p.base.y - LIFT) > 0.002 || Math.hypot(...p.speed) > 0.02
+        const high = this.ground.lift ?? LIFT; if (p.held) { p.pos.y = toward(p.pos.y, p.base.y + high, 34, dt); p.speed = [toward(p.speed[0], (p.pos.x - x0) / Math.max(dt, 1e-3), 14, dt), toward(p.speed[1], (p.pos.z - z0) / Math.max(dt, 1e-3), 14, dt)]; awake ||= !!p.drag || Math.abs(p.pos.y - p.base.y - high) > 0.002 || Math.hypot(...p.speed) > 0.02
           if (pose) p.lean = [0.15 + clamp(p.speed[1] * 0.055, -0.45, 0.45), -0.07 - clamp(p.speed[0] * 0.055, -0.45, 0.45)] }
         else if (p.pos.y > p.base.y + 0.001) { p.pos.y -= Math.min(p.pos.y - p.base.y, dt * (2.2 + 9 * (this.time - p.rest))); awake = true; if (pose) p.lean = [(p.lean[0] + p.tilt[0]) / 2, (p.lean[1] + p.tilt[1]) / 2]; if (p.pos.y <= p.base.y + 0.001) { p.lean = [...p.tilt]; this.land(p, 0.3, 'putBack') } }
         else { p.pos.y = p.base.y; if (Math.hypot(p.pos.x - goal.x, p.pos.z - goal.z) > 0.002) awake = true; else { p.pos.x = goal.x; p.pos.z = goal.z } }

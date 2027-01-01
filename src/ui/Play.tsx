@@ -1,22 +1,33 @@
 /** What lies over the board during a match or a lesson. It stays in the side strips, beside the board. */
 import { freshPage } from '../shell.js'
-import { useEffect, type ReactNode } from 'react'
-import { club } from '../clubs.ts'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import type { MatchView, Seat } from '../contract.ts'
+import { CupEnd } from './Cups.tsx'
 import { director, type Now } from './director.ts'
 import { face, SMALL_PLATES } from './faces.ts'
+import { field } from './kits.ts'
 import { Switches } from './Menus.tsx'
 import { Art, Bar, clubName, Coach, Key, open, Picture, Sign, Whistles, type Mood } from './parts.tsx'
+import { score } from './score.ts'
 import { line } from './words.ts'
 
 const isPerson = (v: MatchView, seat: Seat) => v.seats[seat].player === 'person'
 
+/** A field in the main colour of the side, so that plate and pieces match at once. The side to move is large, in a gold ring, and has the ball. */
 function Plate({ v, seat }: { v: MatchView; seat: Seat }) {
-  const s = v.seats[seat], on = v.mode !== 'over' && v.turn === seat, robot = s.player !== 'person'
+  const s = v.seats[seat], on = v.mode !== 'over' && v.turn === seat, robot = s.player !== 'person', { main, second, ink, under } = field(s), count = score(v, seat), rival = (1 - seat) as Seat
+  const what = !count ? '' : count.what === 'taken' ? `, ${count.n} taken` : `, ${count.n}${count.of ? ` of ${count.of}` : ''}`
   return (
-    <div className={`plate ${on ? 'is-on' : ''} ${on && robot ? 'is-thinking' : ''}`} aria-current={on || undefined}>
-      <Picture of={face(v.game, s, seat)} size={200} />
-      <span className="who"><span className="name">{clubName(s.club)}</span><span className="short" aria-hidden="true">{club(s.club).short}</span>{s.player !== 'person' && <Whistles level={s.player} />}</span>
+    <div className={`plate ${on ? 'is-on' : ''} ${on && robot ? 'is-thinking' : ''}`} role="group" aria-label={`${clubName(s.club)}${robot ? ', computer' : ''}${what}${on ? ', to move' : ''}`} aria-current={on || undefined} style={{ '--a': main, '--b': second, '--on-a': ink, '--under': under } as CSSProperties}>
+      <div className="face">
+        <span className="medal"><Picture of={face(v.game, s, seat)} size={200} />{robot && <Art name="robot" className="by" />}</span>
+        <span className="name">{clubName(s.club)}</span>
+        {count && (count.of
+          ? <span className="goal">{Array.from({ length: count.of }, (_, i) => <i key={i} className={i < count.n ? 'is-done' : ''} />)}</span>
+          : count.what === 'taken' ? count.n > 0 && <span className="count"><Picture of={face(v.game, v.seats[rival], rival)} size={200} /><b key={count.n}>{count.n}</b></span>
+          : <span className="count"><b key={count.n}>{count.n}</b></span>)}
+      </div>
+      {on && <Art name="ball" className="turn" />}
     </div>
   )
 }
@@ -80,12 +91,12 @@ export function Play({ now }: { now: Now }) {
             ? <><Key main sign="undo" label="Take it back" onPress={() => m.undo()} /><Key sign="check" label="Keep it" onPress={() => m.keepMove()} /></>
             : <><Key main sign="check" label="Yes, take it back" onPress={() => m.agreeUndo(true)} /><Key sign="cross" label="No" cue="back" onPress={() => m.agreeUndo(false)} /></>
         ) : l ? <Key sign="again" label="Show it again" onPress={() => m.repeatLesson()} />
-          : <><Key sign="hint" label="Hint" disabled={!mine || v.busy || v.mode === 'over'} on={v.hint ? true : undefined} onPress={() => m.hint()} /><Key sign="undo" label="Take back" disabled={!v.canUndo} onPress={() => m.undo()} /></>}
+          : <><Key sign="hint" label="Hint" disabled={!mine || v.busy || v.mode === 'over'} on={v.hint ? true : undefined} onPress={() => m.hint()} /><Key sign="undo" label="Take back" disabled={!v.canUndo || (now.inCup && v.mode === 'over')} onPress={() => m.undo()} /></>}
       </div>
       <div className="corner bottom right keys">
         {help ? <Key main sign="check" label="Back to the match" cue="back" onPress={() => m.help(false)} autoFocus />
           : l?.state === 'done'
-            ? <><Key sign="home" label="Stop learning" cue="back" onPress={() => director.go('lessons')} />{l.index + 1 < l.count ? <Key main sign="next" label="Next lesson" onPress={() => m.nextLesson()} autoFocus /> : <Key main sign="play" label="Play a match" onPress={() => director.play()} autoFocus />}</>
+            ? <><Key sign="home" label="Stop learning" cue="back" onPress={() => director.go('lessons')} />{l.index + 1 < l.count ? <Key main sign="next" label="Next lesson" onPress={() => m.nextLesson()} autoFocus /> : <Key main sign="play" label="Play a match" onPress={() => (now.inCup ? director.go('way') : director.play())} autoFocus />}</>
             : <><Key sign="pause" label="Pause" onPress={() => director.pause(true)} />{l ? <Key sign="next" label="Skip this lesson" disabled={l.index + 1 >= l.count} onPress={() => m.nextLesson()} /> : <Key sign="help" label="How does it move?" onPress={() => m.help(true)} />}</>}
       </div>
       {v.viewer === null && !now.ended && v.mode === 'play' && two && (
@@ -112,7 +123,7 @@ export function Pause({ now }: { now: Now }) {
       <div className="slab sheet pause">
         <div className="row"><Bar main className="big" sign="play" label="Continue" onPress={() => director.pause(false)} autoFocus /></div>
         <div className="row">
-          {!lesson && <Bar sign="again" label="New match" onPress={() => director.again()} />}
+          {!lesson && (now.inCup ? <Bar sign="swap" label="Other game" onPress={() => director.otherGame()} /> : <Bar sign="again" label="New match" onPress={() => director.again()} />)}
           <Bar sign="home" label={lesson ? 'Stop' : 'Home'} cue="back" onPress={() => director.go(lesson ? 'lessons' : 'title')} />
         </div>
         <Switches memory={now.memory} flip />
@@ -126,6 +137,7 @@ export function End({ now }: { now: Now }) {
   const level = person && person.player !== 'person' ? person.player : null
   const won = !draw && isPerson(v, winner)
   const head = draw ? 'A draw' : level ? (won ? 'You win!' : `${clubName(v.seats[winner].club)} wins`) : `${clubName(v.seats[winner].club)} wins!`
+  if (now.news) return <CupEnd now={now} head={head} why={line(v.game, r.why)} />
   const other = v.offer && level ? ((v.offer === 'up' ? level + 1 : level - 1) as 1 | 2 | 3 | 4) : null
   return (
     <main className="screen end">

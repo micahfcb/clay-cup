@@ -29,3 +29,8 @@ export function dress(clubs: string[]): Side[] {
   }
   return sides
 }
+/** The plate of a side during play: a field of its main colour, and a colour for the words on it. */
+export function field(side: Side): { main: string; second: string; ink: string; /** Behind the small piece, light under a dark side and dark under a light one. */ under: string } {
+  const k = worn(side), light = lab(k.a)[0] > 0.66
+  return { main: k.a, second: k.b === k.a ? k.trim : k.b, ink: light ? '#241a22' : '#fff6e2', under: light ? '#5d6078' : '#efe4cd' }
+}

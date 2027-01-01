@@ -4,7 +4,8 @@
 
 | File | Holds |
 | --- | --- |
-| `index.ts` | Camera, marks, touch to cell, loop, opening and closing |
+| `index.ts` | Camera, marks, loop, opening and closing |
+| `touch.ts`, `input.ts` | From a finger to a cell, and what is a tap and what is a drag. A tap means what lay under the finger when it came down. Tested in `tests/touch.test.ts` |
 | `cast.ts`, `clock.ts` | The pieces as actors: lift, drag, land, jump, capture, bench, pressed marks |
 | `troupe.ts` | Draws all pieces as copies, one call per kind and side |
 | `shade.ts` | The one light and the clay material. Brass, wood, wire and felt are the same material with other numbers |

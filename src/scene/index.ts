@@ -2,11 +2,11 @@
  * The picture of Clay Cup: one canvas, one light, one ground at a time. It follows a match and never changes it, apart
  * from handing it taps and drags. It draws only while something moves. See README.md for the parts and for new grounds.
  */
-import { DataTexture, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
+import { DataTexture, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import type { Ball, Cell, Dance, GameId, Match, MatchView, Side, Stage, Subject } from '../contract.ts'
 import { loadTexture } from './assets.ts'
 import { fit } from './camera.ts'
-import { Cast, LIFT, type Puppet } from './cast.ts'
+import { Cast, type Puppet } from './cast.ts'
 import { clamp, easeInOut, held12 } from './clock.ts'
 import { loadGround, type Ground, type Shared } from './ground.ts'
 import { createHelp, type Help } from './help.ts'
@@ -16,6 +16,7 @@ import { draw } from './picture.ts'
 import { createMarks, createShades, MARK } from './quads.ts'
 import { Quality } from './quality.ts'
 import { look, setLight } from './shade.ts'
+import { createTouch } from './touch.ts'
 import { createTroupe, type Troupe } from './troupe.ts'
 import { createParty, type Party } from './looks.ts'
 import type { Workshop } from './workshop.ts'
@@ -64,21 +65,21 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   /* ---------- Marks on the board ---------- */
   /** The hint steps back while the question mark explains something. */
   const helps = (v: MatchView): v is MatchView & { hint: { path: Cell[] } } => !!v.hint && !v.busy && !v.explain && v.mode !== 'help'
-  const spot = new Vector3(); let unsure: { cells: Cell[]; until: number } | null = null, near: Cell | null = null, touching: { cell: Cell | null; grabbed: boolean; finger: boolean; rushed: boolean; held: Cell | null } | null = null
+  const spot = new Vector3()
   function mark(kind: number, cell: Cell, power = 1, size = 1) {
     if (!cast || !ground) return; const s = ground.standing, half = (ground.spot?.(cell) ?? ground.size) * size; cast.at(cell, spot)
     if (s) marks.put(kind, spot.x, spot.y + s.up, s.z, half, power, cell, true); else marks.put(kind, spot.x, ground.pose ? Math.max(spot.y, 0) : 0, spot.z, half, power, cell)
   }
   /** True when a mark moves by itself. */
   function paintMarks(): boolean {
-    if (unsure && cast && cast.time > unsure.until) unsure = null
+    const unsure = cast && touch.unsure(cast.time), near = touch.near
     marks.clear(); let alive = false; const lit = new Set<Cell>(), ring = (kind: number, c: Cell, power = 1) => { if (ground!.shines?.(c)) lit.add(c); else mark(kind, c, power) }
     if (view && ground && cast) {
       const quiet = !view.busy && !view.explain
       if (quiet) for (const c of view.last) mark(MARK.last, c, 0.9)
       if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
       else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : view.nudge ? 1 + 0.16 * Math.abs(Math.sin(cast.time * 3)) : 1); alive = view.to.length > 0 }
-      else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) { ring(MARK.from, c); if (view.nudge) lit.add(c) }
+      else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) { ring(MARK.from, c, ground.glow ?? 1); if (view.nudge) lit.add(c) }
       if (helps(view)) { for (const c of view.hint.path) ring(MARK.hint, c); alive = true }
       // Check: the king and what attacks it. That a piece must jump is already shown by the glow around it.
       if (view.alert?.rule === 'check' && !view.busy && !view.explain) { for (const c of view.alert.cells) mark(MARK.warn, c); alive = true }
@@ -120,7 +121,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     ticket = 0; if (gone || lost) return
     const real = last ? now - last : 16, dt = Math.min(real / 1000, 0.05); last = now
     const fresh = dirty; dirty = false; let fast = false, slow = false
-    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (unsure) fast = true; if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
+    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || touch.grabbed || !!touch.unsure(cast.time); if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
     else if (inMenu() && workshop) { const w = (party ?? workshop).step(dt, settings.reducedMotion); if (party) setLight(party.light(workshop.light)); if (w === 'fast') fast = true; else if (w === 'slow') slow = true }
     if (film(dt)) fast = true
     // Quiet marks need only 15 pictures per second.
@@ -155,84 +156,13 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     if (!next.busy) cast.sync(next.pieces, first, benched())
     won = next.mode === 'over' ? next.result?.cells ?? [] : []
     cast.hold(next.busy ? null : next.held); cast.worry(next.warning?.cells ?? [])
-    if (next.held === null) near = null
+    if (next.held === null) touch.rest()
     if (next.explain !== before?.explain || first) { explained = cast.time; help?.arrows((next.explain?.moves ?? []).map((m) => ({ stops: m.path.map((c) => lifted(c)), take: !!m.capture?.length })), !!ground.standing) }
     help?.hand(helps(next) ? next.hint.path.map((c) => lifted(c)) : null, !!ground.standing); wake()
   }
 
   /* ---------- Touch ---------- */
-  const ray = new Raycaster(), plane = new Plane(new Vector3(0, 1, 0), 0), point = new Vector3()
-  function aimRay(x: number, y: number) { ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera) }
-  /** The place under the finger, at a height above the board or on the front of an upright one. */
-  function floorAt(x: number, y: number, high: number): Vector3 | null { aimRay(x, y); const s = ground!.standing; plane.normal.set(0, s ? 0 : 1, s ? 1 : 0); plane.constant = s ? -s.z : -high; return ray.ray.intersectPlane(plane, point) }
-  function closest(p: Vector3, cells: Iterable<Cell>, most: number): Cell | null { const s = ground!.standing; let best: Cell | null = null, d = most; for (const c of cells) { cast!.at(c, a); const e = s ? Math.hypot(a.x - p.x, a.y + s.up - p.y) : Math.hypot(a.x - p.x, a.z - p.z); if (e < d) { d = e; best = c } } return best }
-  /** A tall figure is found by its head and not by the cell behind it. */
-  function figureAt(x: number, y: number): Puppet | null {
-    aimRay(x, y); let best: Puppet | null = null, d = Infinity
-    for (const p of cast!.puppets.values()) { const body = ground!.pieces.body(p.kind), tall = body.height * p.size; if (tall < 0.6) continue; for (let i = 1; i <= 7; i++) { const h = p.pos.y + (tall * i) / 7, t = (h - ray.ray.origin.y) / ray.ray.direction.y; ray.ray.at(t, b); if (t < d && Math.hypot(b.x - p.pos.x, b.z - p.pos.z) < body.radius * p.size) { d = t; best = p } } }
-    return best
-  }
-  /** How far a finger is from a piece, in squares. `p`: its place on the floor. Counts from the middle, the body, the head, and weakly from the front edge. */
-  function reach(q: Puppet, p: Vector3): number {
-    const held = q.id === view!.held, tall = ground!.pieces.body(q.kind).height * q.size
-    // A point of the piece, as it is seen on the floor.
-    const from = (v: Vector3, high: number, front = 0) => { b.set(v.x, v.y + high, v.z + front).sub(camera.position); b.multiplyScalar((0.15 - camera.position.y) / b.y).add(camera.position); return Math.hypot(b.x - p.x, b.z - p.z) }
-    if (tall <= 0.6) return Math.min(Math.hypot(q.base.x - p.x, q.base.z - p.z), held ? from(q.pos, tall / 2) : Infinity)
-    const low = Math.min(from(q.base, 0.02), 3 * from(q.base, 0.02, 0.3))
-    // The head of the lifted piece does not count, because it stands in front of the cell that it can go to.
-    return held ? Math.min(low, from(q.pos, tall / 2)) : Math.min(low, from(q.base, tall / 2), from(q.base, tall * 0.88))
-  }
-  /** What a finger points at: the place, and the cell. What can move or be reached goes first, also behind a tall figure that cannot move. */
-  function touched(x: number, y: number): { p: Vector3 | null; cell: Cell | null } {
-    const g = ground!, v = view!, help = v.mode === 'help' || !!v.explain
-    if (g.touch) {
-      const figure = figureAt(x, y); if (figure) return { p: point.copy(figure.base), cell: figure.cell }
-      const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }; const q = p.clone(); if (settings.flip && !g.standing) { q.x *= -1; q.z *= -1 } return { p, cell: g.touch(q, help || !(v.from.length + v.to.length) ? g.cells : [...v.from, ...targets()]) }
-    }
-    const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }
-    const live = new Set(help ? [] : [...v.from, ...targets()]), own = v.held === null ? undefined : cast!.puppets.get(v.held)?.cell, full = new Map<Cell, number>(); if (own !== undefined) live.add(own)
-    for (const q of cast!.puppets.values()) full.set(q.cell, Math.min(full.get(q.cell) ?? 9, reach(q, p)))
-    const nearest = (cells: Iterable<Cell>, most: number) => { let best: Cell | null = null, d = most; for (const c of cells) { let e = full.get(c); if (e === undefined) { cast!.at(c, a); e = Math.hypot(a.x - p.x, a.z - p.z) + (help ? 0.15 : 0) } if (e < d) { d = e; best = c } } return best }
-    return { p, cell: nearest(live, 0.6) ?? nearest(g.cells, 0.75) }
-  }
-  /** Targets whose edge is within 0.35 of a square. Two of them when neither is clearly nearer. */
-  function beside(p: Vector3): Cell[] {
-    const g = ground!, s = g.standing, near = targets().map((c) => { cast!.at(c, a); return { c, d: Math.max(Math.abs(a.x - p.x), s ? Math.abs(a.y + s.up - p.y) : Math.abs(a.z - p.z)) - (g.spot?.(c) ?? g.size) } }).filter((t) => t.d < 0.7 * g.size).sort((x, y) => x.d - y.d)
-    return near.filter((t) => t.d - near[0].d < 0.15).slice(0, 2).map((t) => t.c)
-  }
-  const ready = () => !!(match && view && cast && ground && !inMenu())
-  const targets = () => view!.to.map((t) => t.cell)
-  const unlisten = listen(canvas, {
-    down(x, y, finger) {
-      if (!ready()) return
-      if (cast!.line.busy || view!.busy) { cast!.rush(); wake(); touching = { cell: null, grabbed: false, finger, rushed: true, held: null }; if (view!.lesson?.state === 'show') match!.tap(touched(x, y).cell); return }
-      const { p, cell } = touched(x, y), held = view!.held === null ? undefined : cast!.puppets.get(view!.held)
-      touching = { cell, grabbed: false, finger, rushed: false, held: p && held && reach(held, p) < 0.5 ? held.cell : null }
-      if (cell !== null && view!.mode !== 'help' && !view!.explain && !targets().includes(cell)) touching.grabbed = match!.grab(cell)
-      wake()
-    },
-    move(x, y, far) {
-      // The lifted piece can also be dragged by its head, which lies over a target.
-      if (touching && !touching.grabbed && far && touching.held !== null && ready()) { touching.grabbed = match!.grab(touching.held); touching.held = null }
-      if (!touching?.grabbed || !far || !ready() || view!.held === null) return
-      const p = cast!.puppets.get(view!.held), to = floorAt(x, y, LIFT); if (!p || !to) return
-      // The piece stays visible above a finger.
-      if (touching.finger) to.z -= 0.34
-      const h = ground!.frame.half; (p.drag ??= new Vector3()).set(clamp(to.x, -h[0] - 1, h[0] + 1), 0, clamp(to.z, -h[1] - 0.6, h[1] + 0.4)); near = closest(p.drag, targets(), 1.5); wake()
-    },
-    up(x, y, far) {
-      const t = touching; touching = null; if (!t || t.rushed || !ready()) return
-      if (far && t.grabbed) { const p = view!.held === null ? null : cast!.puppets.get(view!.held); near = null; match!.drop(p?.drag ? closest(p.drag, targets(), 1.5) : null); wake(); return }
-      const hit = touched(x, y), p = hit.p; let cell = hit.cell
-      // A tap beside a target still counts, when it is near its edge and only one is near.
-      if (p && view!.held !== null && !view!.explain && view!.mode !== 'help' && !(cell !== null && (view!.from.includes(cell) || cell === cast!.puppets.get(view!.held)?.cell || targets().includes(cell)))) {
-        const near = beside(p); if (near.length > 1) { const own = cast!.puppets.get(view!.held); if (own) cast!.refuse(own.cell); unsure = { cells: near, until: cast!.time + 0.9 }; wake(); return }
-        cell = near[0] ?? cell
-      }
-      match!.tap(cell); wake()
-    },
-    cancel() { const t = touching; touching = null; near = null; if (t?.grabbed && ready()) match!.drop(null); wake() },
-  })
+  const touch = createTouch(camera, () => (match && view && cast && ground && !inMenu() ? { ground, cast, match, view, flip: settings.flip, width, height } : null), wake), unlisten = listen(canvas, touch.on)
 
   /* ---------- Page and graphics card ---------- */
   const watch = new ResizeObserver(resize); watch.observe(canvas)
@@ -265,7 +195,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       troupe!.draw([]); dress(); aim(true); film(0); warm(); dress(); if (match) show(match.view, true); wake(); onProgress?.(1)
     },
     follow(m) {
-      match = m; touching = null; won = []; if (cast) { cast.captures = 0; cast.balls = []; cast.dents = [] } show(m.view, true)
+      match = m; touch.forget(); won = []; if (cast) { cast.captures = 0; cast.balls = []; cast.dents = [] } show(m.view, true)
       const off = m.on((e) => {
         if (match !== m) return
         if (e.type === 'view') show(e.view, false)
@@ -275,7 +205,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
         else if (e.type === 'over') { won = e.result.cells ?? []; const winners = e.result.winners.filter((s) => m.view.seats[s]?.player === 'person'); if (winners.length) cast?.cheer(winners, settings.dance) }
         wake()
       })
-      return () => { off(); if (match === m) { match = null; touching = null } }
+      return () => { off(); if (match === m) { match = null; touch.forget() } }
     },
     look(next) {
       const was = inMenu(), feast = !!party; endParty(); at = next

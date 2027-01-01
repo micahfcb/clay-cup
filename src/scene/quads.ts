@@ -15,7 +15,8 @@ void main() {
   // aBox: half width, half depth, sine and cosine of the turn. Width 0 is a round piece.
   vBox = aBox;
   // aAt: x, height above the floor below it, z, radius. aHow: height of the body, strength, height of the floor, free.
-  vec2 way = -uKey.xz / uKey.y; vA = way * aAt.y; vB = way * (aAt.y + aHow.x); vR = aAt.w; vHigh = aAt.y; vHow = aHow;
+  // A low sun would lay long shade over other cells and hide who stands there. So shade on the board is never longer than half of the piece.
+  vec2 way = -uKey.xz / uKey.y; way *= min(1., .5 / max(length(way), 1e-3)); vA = way * aAt.y; vB = way * (aAt.y + aHow.x); vR = aAt.w; vHigh = aAt.y; vHow = aHow;
   vec2 low = min(vec2(0.), vB) - vR * 1.45 - .1 - vHigh * .2, high = max(vec2(0.), vB) + vR * 1.45 + .1 + vHigh * .2;
   vP = mix(low, high, position.xz * .5 + .5); gl_Position = projectionMatrix * viewMatrix * vec4(aAt.x + vP.x, aHow.z + .014, aAt.z + vP.y, 1.);
 }`
@@ -82,15 +83,15 @@ void main() {
     float pool = smoothstep(.5, .42, box); o = vec4(vec3(1., .66, .2) * (.5 + .14 * beat) * pool * (.55 + .45 * smoothstep(.1, .6, r)), .25 * pool);
     over(o, roll(r - .31, .036, way, cream, .25 + .25 * beat)); over(o, roll(r, .085, way, cream, .25 + .25 * beat));
   } else if (kind < 1.5) {
-    float pool = smoothstep(.5, .42, box); o = vec4(vec3(1., .42, .16) * (.36 + .12 * beat) * pool, .12 * pool);
-    float cut = abs(mod(a + .7854, 1.5708) - .7854); over(o, roll(r - .31, .04, way, coral, .3 + .3 * beat));
-    // Four teeth that point to the middle.
-    float side = mod(a + .7854, 1.5708) - .7854; vec2 t = vec2(cos(side), sin(side)) * r; float tooth = max(abs(t.y) - (t.x - .1) * .42, t.x - .31);
-    over(o, vec4(develop(coral * (uKeyColor * .5 + uSky + .3 * beat)), 1.) * smoothstep(.012, -.012, tooth) * step(cut, 9.));
+    float pool = smoothstep(.5, .42, box); o = vec4(vec3(1., .36, .16) * (.4 + .1 * beat) * pool, .3 * pool);
+    // A roll along the edge of the cell, because a piece stands in its middle.
+    over(o, roll(box - .43, .045, normalize(step(q.yx, q) * sign(vP) + .001), coral, .3 + .35 * beat));
   } else if (kind < 2.5) {
     float e = (r - .445) / .055, ring = exp(-e * e); o = vec4(vec3(1., .74, .3) * ring * (.5 + .3 * beat), ring * .3);
   } else if (kind < 3.5) {
-    float line = smoothstep(.02, .004, abs(box - .43) - .014) * step(.27, min(q.x, q.y)); o = vec4(vec3(.98, .88, .68) * .62, .62) * line;
+    // Quiet, and it never moves: a pale sheet over the cell with a thin edge. On an upright board only the edge, around the piece.
+    float flat_ = 1. - step(.5, vHow.w), line = smoothstep(.016, .004, abs(mix(r - .03, box, flat_) - .445) - .014), sheet = smoothstep(.46, .44, box) * flat_;
+    float k = max(line * .8, sheet * .3); o = vec4(vec3(1., .93, .74) * k, k);
   } else if (kind < 4.5) {
     float w = .03 + .012 * beat, z = r - .47 - .03 * (abs(fract(a * 2.5465) - .5) * 4. - 1.); o = vec4(vec3(1., .3, .12) * .3 * smoothstep(.62, .3, r) * (.6 + .4 * beat), .1); o *= smoothstep(.7, .5, r); over(o, roll(z, w, way, coral, .3 + .5 * beat));
   } else if (kind < 5.5) {
