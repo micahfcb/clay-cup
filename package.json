@@ -1,6 +1,6 @@
 {
   "name": "clay-cup",
-  "description": "Pick your soccer club and play chess, checkers, mancala, ludo and more on clay soccer grounds, against the computer or a friend.",
+  "description": "Pick your soccer club and play chess, checkers, dominoes, mancala, ludo and more on clay soccer grounds, against the computer or a friend.",
   "private": true,
   "type": "module",
   "ghpApp": {
@@ -17,7 +17,8 @@
       "art/listing/shot-5.jpg",
       "art/listing/shot-6.jpg",
       "art/listing/shot-7.jpg",
-      "art/listing/shot-8.jpg"
+      "art/listing/shot-8.jpg",
+      "art/listing/shot-9.jpg"
     ]
   },
   "scripts": {

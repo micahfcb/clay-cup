@@ -69,6 +69,10 @@ All of these are optional members of `Ground`. A plain board of squares leaves t
 
 `look.uPass` in `shade.ts` is a light that passes over everything: place, 1 / distance along x and z, strength. `setLight` turns it off, so set it in `step`.
 
+## The end of a match
+
+When a person wins, the winner's pieces dance and crumbs fly for about 1.6 seconds (`Cast.cheer`). `settings.dance` picks `hop`, `wave`, `spin` or `tower`. Upright boards show `wave` in place of `tower`. Every piece ends where it stood. A loss stays calm, and less motion shows nothing.
+
 ## What the steps look like
 
 - `add`, then `move` of the same piece: it grows where it was added. `add` alone falls from above.

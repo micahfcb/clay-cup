@@ -131,8 +131,11 @@ export interface Match {
 /* ---------- The picture ---------- */
 
 export type Side = { club: string; away: boolean }
+/** Looks that cups open. They never change strength. */
+export type Ball = 'clay' | 'sun' | 'marble' | 'night' | 'candy' | 'gold'
+export type Dance = 'hop' | 'wave' | 'spin' | 'tower'
 /** What a small picture in a menu can show. It is rendered from the models of the game. */
-export type Subject = { game: GameId; kind: string; side: Side; seat?: Seat } | { emblem: string } | { board: GameId; sides: Side[] }
+export type Subject = { game: GameId; kind: string; side: Side; seat?: Seat } | { emblem: string } | { /** The cup of a club. */ trophy: string; level?: Level } | { ball: Ball } | { board: GameId; sides: Side[]; /** A lesson's own position, drawn close up. */ pieces?: Piece[]; arrow?: Cell[] }
 export interface Stage {
   /** Loads and prepares everything of a ground, so that nothing stutters afterwards. */
   open(game: GameId, sides: Side[], onProgress?: (part: number) => void): Promise<void>
@@ -141,9 +144,11 @@ export interface Stage {
   /** The camera for a menu or for play. 'title' and 'shelf' show the workshop table. */
   look(at: 'title' | 'shelf' | 'setup' | 'play' | 'over'): void
   picture(subject: Subject, size: number): Promise<string>
+  /** The cup of a club on the workshop table, lifted into the light with crumbs of confetti. It stays and turns slowly until `look`. */
+  celebrate?(club: string, level?: Level): Promise<void>
   /** Called with each contact and event that should sound, at the moment it is seen. */
   onSound: ((cue: Cue) => void) | null
-  settings: { reducedMotion: boolean; quality: 'auto' | 'low' | 'middle' | 'high'; flip: boolean; /** The usual chess pieces instead of the players. */ classic?: boolean }
+  settings: { reducedMotion: boolean; quality: 'auto' | 'low' | 'middle' | 'high'; flip: boolean; /** The usual chess pieces instead of the players. */ classic?: boolean; ball?: Ball; dance?: Dance }
   stats(): { fps: number; calls: number; triangles: number; quality: string }
   dispose(): void
 }

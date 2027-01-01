@@ -2,7 +2,7 @@
 import { file } from '../files.ts'
 import { useEffect, useRef, useState } from 'react'
 import { CLUBS } from '../clubs.ts'
-import type { Level, Seat, Side } from '../contract.ts'
+import type { Level, Seat, Side, Subject } from '../contract.ts'
 import { buildId } from '../shell.js'
 import { loadGame } from '../sim/index.ts'
 import { director, games, type Now } from './director.ts'
@@ -136,18 +136,18 @@ function Clubs({ seat, now, done }: { seat: Seat; now: Now; done: () => void }) 
 
 /** All lessons of a game on a tray. A ball lies on those that are done, and the next one is lit. */
 export function Lessons({ now }: { now: Now }) {
-  const [titles, setTitles] = useState<string[]>([]), side = dress([director.setup.teams[0].club])[0]
-  useEffect(() => { let here = true; void loadGame(now.game).then((g) => { if (here) setTitles(g.lessons.map((l) => l.title)) }); return () => { here = false } }, [now.game])
+  const [found, setFound] = useState<{ title: string; of: Subject }[]>([]), titles = found.map((l) => l.title)
+  useEffect(() => { let here = true; void loadGame(now.game).then((g) => { if (here) setFound(g.lessons.map((l) => ({ title: l.title, of: lessonFace(g, l, dress(director.setup.teams.map((t) => t.club))) }))) }); return () => { here = false } }, [now.game])
   const done = now.memory.learned[now.game] ?? [], next = titles.findIndex((_, i) => !done.includes(i))
   return (
     <main className="screen lessons">
       <div className="corner top left"><Key sign="back" label="Back" cue="back" onPress={() => director.go('setup')} /></div>
       <h2 className="heading">{GAME_NAMES[now.game]}</h2>
       {titles.length > 0 && (
-        <div className={`tray ${titles.length > 8 ? 'is-long' : ''}`}>
+        <div className={`tray ${titles.length > 8 ? 'is-long' : titles.length === 4 ? 'is-four' : ''}`}>
           {titles.map((t, i) => (
             <button key={t} type="button" className={`lesson ${i === next ? 'is-next' : ''}`} autoFocus={i === Math.max(next, 0)} aria-label={`Lesson ${i + 1}: ${line(now.game, t)}${done.includes(i) ? ', done' : ''}`} onClick={() => { director.cue('pick'); director.learn(i) }}>
-              <Picture of={lessonFace(now.game, t, side)} size={200} />
+              <Picture of={found[i].of} size={240} className={'pieces' in found[i].of ? 'is-close' : ''} />
               <b>{i + 1}</b>
               {done.includes(i) && <Art name="ball" className="is-done" />}
               <span>{line(now.game, t)}</span>

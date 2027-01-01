@@ -3,7 +3,7 @@
  * It reads the match and never changes it. Places are in the world, after turning the board.
  */
 import { Euler, Vector3 } from 'three'
-import type { Cell, Cue, Piece, Seat, Step } from '../contract.ts'
+import type { Cell, Cue, Dance, Piece, Seat, Step } from '../contract.ts'
 import { clamp, easeInOut, easeOut, held12, Line, toward } from './clock.ts'
 import { poseOf, type Ground, type How, type Pose } from './ground.ts'
 import type { Shades } from './quads.ts'
@@ -31,10 +31,10 @@ type Dent = { x: number; z: number; r: number; power: number; now: number; age: 
 
 export class Cast {
   puppets = new Map<number, Puppet>(); balls: Ball[] = []; line = new Line(); dents: Dent[] = []
-  crumbs: Crumb[] = []; private party: { from: number; who: Set<number> } | null = null
+  crumbs: Crumb[] = []; private party: { from: number; who: Set<number>; dance: Dance; tower: Map<number, { place: number; high: number; off: [number, number] }> } | null = null
   time = 0; captures = 0; sound: (cue: Cue) => void = () => {}
   /** Where the camera leans to, and how much. */ focus = new Vector3(); push = 0; shake = 0
-  /** Cells whose top piece shines, in place of a ring. */ lit = new Set<Cell>()
+  /** Cells whose top piece shines, in place of a ring. */ lit = new Set<Cell>(); /** They move up and down, because the player has waited for long. */ beat = false
   private ground: Ground; private flip: () => boolean; private calm: () => boolean; private tick = -1
   constructor(ground: Ground, flip: () => boolean, calm: () => boolean) { this.ground = ground; this.flip = flip; this.calm = calm }
 
@@ -105,23 +105,39 @@ export class Cast {
     const old = this.dents.findIndex((d) => Math.hypot(d.x - x, d.z - z) < 0.2); if (old >= 0) this.dents.splice(old, 1)
     this.dents.push({ x, z, r, power, now: power * 0.3, age: 0 }); if (this.dents.length > DENTS) this.dents.shift()
   }
-  /** The winners hop in a wave, and crumbs of clay fly. Takes about 1.5 seconds. A loss stays calm. */
-  cheer(winners: Seat[]) {
+  /** The winners dance, and crumbs of clay fly. Takes about 1.5 seconds. A loss stays calm. */
+  cheer(winners: Seat[], dance: Dance = 'hop') {
     const who = [...this.puppets.values()].filter((p) => { const seat = this.now.get(p.id)?.seat; return !p.kind.startsWith('dice') && (seat === null || seat === undefined || winners.includes(seat)) }); if (!who.length) return
-    this.party = { from: this.time, who: new Set(who.map((p) => p.id)) }; if (this.calm()) return
+    this.party = { from: this.time, who: new Set(who.map((p) => p.id)), dance, tower: new Map() }; if (this.calm()) return
+    if (dance === 'tower' && !this.ground.standing) {
+      // On the one nearest to the middle of all, up to five high and never out of the picture.
+      const x = who.reduce((s, p) => s + p.base.x, 0) / who.length, z = who.reduce((s, p) => s + p.base.z, 0) / who.length, tall = (p: Puppet) => this.ground.pieces.body(p.kind).height * p.full
+      const foot = [...who].sort((a, b) => Math.hypot(a.base.x - x, a.base.z - z) - Math.hypot(b.base.x - x, b.base.z - z))[0]; let high = tall(foot), n = 0
+      for (const p of [...who].sort((a, b) => a.base.distanceTo(foot.base) - b.base.distanceTo(foot.base)).slice(0, 5)) { if (n && high > 2.2) break; this.party.tower.set(p.id, { place: n++, high: p === foot ? 0 : foot.base.y + high - p.base.y, off: [foot.base.x - p.base.x, foot.base.z - p.base.z] }); if (p !== foot) high += tall(p) }
+    }
     for (let i = 0; i < 40; i++) {
       const r = (k: number) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }, p = who[i % who.length], seat = winners[i % winners.length] ?? 0, c = actor('_crumb', seat, i * 0.7) as Crumb; c.dim = 2
       c.pos.copy(p.base); c.pos.y += this.ground.pieces.body(p.kind).height; if (this.ground.standing) c.pos.z = this.ground.standing.z + 0.2
       c.way = new Vector3((r(1) - 0.5) * 3, 3.2 + r(2) * 2.6, (r(3) - 0.5) * 3); c.born = this.time + r(4) * 0.55; c.life = 0.9 + r(5) * 0.35; c.size = 0.01; this.crumbs.push(c)
     }
   }
-  /** Height of a winner above its place now, and how flat it is. */
-  private hop(p: Puppet): [number, number] {
-    const g = this.party; if (!g?.who.has(p.id)) return [0, 1]
-    const t = this.time - g.from - clamp((p.base.x + 5) / 10) * 0.45; if (t < 0 || t > 1.05) return [0, 1]
-    if (this.calm()) return [0, 1]
-    const k = (t / 0.35) % 1, n = Math.floor(t / 0.35), high = (this.ground.standing ? 0.07 : 0.42) * (1 - n * 0.25)
-    return [high * 4 * k * (1 - k), held12(k * 0.35) < 0.05 && n ? 0.84 : 1.05]
+  /** The dance of a winner now. `tower`: the nearest winners jump onto the one in the middle and back again. Everything ends where it began. */
+  private danced(p: Puppet): { rise: number; flat: number; turn: number; off: [number, number] } | null {
+    const g = this.party, still = { rise: 0, flat: 1, turn: 0, off: [0, 0] as [number, number] }; if (!g?.who.has(p.id) || this.calm()) return null
+    const upright = !!this.ground.standing, low = upright ? 0.17 : 1, time = this.time - g.from, side = clamp((p.base.x + 5) / 10), arc = (k: number) => (k <= 0 || k >= 1 ? 0 : 4 * k * (1 - k))
+    const step = g.tower.get(p.id)
+    if (g.dance === 'tower' && g.tower.size > 1 && step === undefined) return still
+    if (g.dance === 'tower' && step !== undefined && g.tower.size > 1) {
+      if (!step.place) return { ...still, flat: time > 0.35 && time < 1.25 ? 1 - 0.05 * Math.abs(Math.sin(held12(time) * 14)) : 1 }
+      const go = clamp((time - 0.12 * (step.place - 1)) / 0.38), back = clamp((time - 1.05 - 0.07 * (g.tower.size - 1 - step.place)) / 0.36), k = easeInOut(go) * (1 - easeInOut(back)), sway = go >= 1 && back <= 0 ? Math.sin(held12(time) * 11) * 0.03 * step.place : 0
+      return { rise: step.high * k + 0.5 * (arc(go) + arc(back)), flat: 1, turn: 0, off: [step.off[0] * k + sway, step.off[1] * k] }
+    }
+    // One high crest runs through all of them, like people on the stands. Then it runs back.
+    if (g.dance === 'wave' || g.dance === 'tower') { const k = (time - side * 0.5) / 0.42, l = (time - 0.72 - (1 - side) * 0.5) / 0.42, high = arc(k) + arc(l) * 0.8; return { rise: 0.72 * low * high, flat: 1 + 0.12 * high, turn: 0, off: [0, 0] } }
+    if (g.dance === 'spin') { const k = clamp((time - Math.hypot(p.base.x, p.base.z) * 0.06) / 0.95); return { rise: 0.6 * low * arc(k), flat: k > 0 && k < 1 ? 1.05 : 1, turn: easeInOut(k) * Math.PI * 2, off: [0, 0] } }
+    const t = time - side * 0.45; if (t < 0 || t > 1.05) return still
+    const k = (t / 0.35) % 1, n = Math.floor(t / 0.35)
+    return { rise: 0.42 * low * (1 - n * 0.25) * arc(k), flat: held12(k * 0.35) < 0.05 && n ? 0.84 : 1.05, turn: 0, off: [0, 0] }
   }
   /** A turn has passed: the marks get a little weaker. */
   age() { for (const d of this.dents) d.age++ }
@@ -274,9 +290,9 @@ export class Cast {
     const tick = Math.floor(this.time * 12), pose = tick !== this.tick; this.tick = tick; let awake = false
     for (const p of this.puppets.values()) {
       if (acting(p, this.time)) { awake = true; continue }
-      const shine = this.lit.size > 0 && !p.led && !p.held && this.lit.has(p.cell) && this.on(p.cell) === p ? 0.1 : 0
-      const [hop, squash] = this.party ? this.hop(p) : [0, 1]
-      if (hop > 0) { p.rise = hop; awake = true } else if (p.rise !== shine) { p.rise = Math.abs(p.rise - shine) < 0.002 ? shine : toward(p.rise, shine, 14, dt); if (!p.led) p.glow = p.rise * 2.5; awake = true }
+      const shine = this.lit.size > 0 && !p.led && !p.held && this.lit.has(p.cell) && this.on(p.cell) === p ? (this.beat && !this.calm() ? 0.02 + 0.16 * Math.abs(Math.sin(this.time * 3)) : 0.1) : 0
+      const dance = this.party ? this.danced(p) : null
+      p.off = dance?.off ?? [0, 0]; if (dance?.rise) { p.rise = dance.rise; awake = true } else if (p.rise !== shine) { p.rise = Math.abs(p.rise - shine) < 0.002 ? shine : toward(p.rise, shine, 14, dt); if (!p.led) p.glow = p.rise * 2.5; awake = true }
       const since = held12(this.time - p.landed), frame = Math.round(since * 12)
       if (!p.led) {
         const goal = p.held ? p.drag ?? p.base : p.base, x0 = p.pos.x, z0 = p.pos.z, k = p.drag ? 24 : 18
@@ -285,8 +301,8 @@ export class Cast {
           if (pose) p.lean = [0.15 + clamp(p.speed[1] * 0.055, -0.45, 0.45), -0.07 - clamp(p.speed[0] * 0.055, -0.45, 0.45)] }
         else if (p.pos.y > p.base.y + 0.001) { p.pos.y -= Math.min(p.pos.y - p.base.y, dt * (2.2 + 9 * (this.time - p.rest))); awake = true; if (pose) p.lean = [(p.lean[0] + p.tilt[0]) / 2, (p.lean[1] + p.tilt[1]) / 2]; if (p.pos.y <= p.base.y + 0.001) { p.lean = [...p.tilt]; this.land(p, 0.3, 'putBack') } }
         else { p.pos.y = p.base.y; if (Math.hypot(p.pos.x - goal.x, p.pos.z - goal.z) > 0.002) awake = true; else { p.pos.x = goal.x; p.pos.z = goal.z } }
-        p.flat = frame < SQUASH.length ? 1 + (SQUASH[frame] - 1) * (0.45 + 0.55 * p.hard) : squash; if (frame <= SQUASH.length) awake = true
-        const shook = held12(this.time - p.shaken); p.yaw = p.turn + (shook < 0.5 ? Math.sin(shook * 12 * 2.1) * 0.34 * (1 - shook * 2) : 0) + (p.worried ? Math.sin(tick * 2.4) * 0.05 : 0); if (shook < 0.6) awake = true
+        p.flat = frame < SQUASH.length ? 1 + (SQUASH[frame] - 1) * (0.45 + 0.55 * p.hard) : dance?.flat ?? 1; if (frame <= SQUASH.length) awake = true
+        const shook = held12(this.time - p.shaken); p.yaw = p.turn + (shook < 0.5 ? Math.sin(shook * 12 * 2.1) * 0.34 * (1 - shook * 2) : 0) + (p.worried ? Math.sin(tick * 2.4) * 0.05 : 0) + (dance?.turn ?? 0); if (shook < 0.6) awake = true
       }
     }
     for (const d of this.dents) { const goal = d.power * clamp(1 - d.age / 6.5); if (Math.abs(d.now - goal) > 0.004) { d.now = toward(d.now, goal, d.age ? 3 : 16, dt); awake = true } else d.now = goal }
@@ -307,8 +323,8 @@ export class Cast {
     let n = 0; for (const f of look.uFlyer.value) f.w = 0
     for (const p of this.puppets.values()) {
       if (!p.shown) continue
-      const b = this.ground.pieces.body(p.kind), floor = this.ground.under(p.pos.x, p.pos.z); if (this.ground.standing && p.pos.y > floor + 0.3) continue
-      const k = p.size / Math.sqrt(p.flat); shades.put(p.pos.x, p.pos.z, (b.shade ?? b.radius) * k, p.pos.y + p.rise - floor, b.height * p.size * p.flat, 1, floor, b.box && [b.box[0] * k, b.box[1] * k, p.yaw])
+      const b = this.ground.pieces.body(p.kind), x = p.pos.x + p.off[0], z = p.pos.z + p.off[1], floor = this.ground.under(x, z); if (this.ground.standing && p.pos.y > floor + 0.3) continue
+      const k = p.size / Math.sqrt(p.flat); shades.put(x, z, (b.shade ?? b.radius) * k, p.pos.y + p.rise - floor, b.height * p.size * p.flat, 1, floor, b.box && [b.box[0] * k, b.box[1] * k, p.yaw])
       if (p.pos.y > 0.12 && n < FLYERS) look.uFlyer.value[n++].set(p.pos.x, p.pos.y + b.height / 2, p.pos.z, b.radius * 1.05)
     }
     for (const b of this.balls) { const floor = this.ground.under(b.pos.x, b.pos.z); shades.put(b.pos.x, b.pos.z, BALL * 0.8, b.pos.y - BALL - floor, BALL * 1.6, 0.95, floor) }

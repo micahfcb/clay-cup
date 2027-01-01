@@ -3,7 +3,7 @@
  * from handing it taps and drags. It draws only while something moves. See README.md for the parts and for new grounds.
  */
 import { DataTexture, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
-import type { Cell, GameId, Match, MatchView, Side, Stage, Subject } from '../contract.ts'
+import type { Ball, Cell, Dance, GameId, Match, MatchView, Side, Stage, Subject } from '../contract.ts'
 import { loadTexture } from './assets.ts'
 import { fit } from './camera.ts'
 import { Cast, LIFT, type Puppet } from './cast.ts'
@@ -30,7 +30,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   let gone = false, lost = false, width = 1, height = 1
   let ground: Ground | null = null, troupe: Troupe | null = null, cast: Cast | null = null, sides: Side[] = [], fine = 1
   let help: Help | null = null, workshop: Workshop | null = null, asked = 0, at: View = 'play', match: Match | null = null, view: MatchView | null = null, won: Cell[] = []
-  const settings = { reducedMotion: false, quality: 'auto' as Stage['settings']['quality'], flip: false, /** The other set of pieces, for the next `open` and the next pictures. */ classic: false }
+  const settings = { reducedMotion: false, quality: 'auto' as Stage['settings']['quality'], flip: false, /** The other set of pieces, for the next `open` and the next pictures. */ classic: false, ball: 'clay' as Ball, dance: 'hop' as Dance }
 
   /* ---------- Files that every place needs ---------- */
   let sharedNow: Promise<Shared> | null = null
@@ -72,15 +72,15 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       const quiet = !view.busy && !view.explain
       if (quiet) for (const c of view.last) mark(MARK.last, c, 0.9)
       if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
-      else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : 1); alive = view.to.length > 0 }
-      else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) ring(MARK.from, c)
+      else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : view.nudge ? 1 + 0.16 * Math.abs(Math.sin(cast.time * 3)) : 1); alive = view.to.length > 0 }
+      else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) { ring(MARK.from, c); if (view.nudge) lit.add(c) }
       if (helps(view)) { for (const c of view.hint.path) ring(MARK.hint, c); alive = true }
       // Check: the king and what attacks it. That a piece must jump is already shown by the glow around it.
       if (view.alert?.rule === 'check' && !view.busy && !view.explain) { for (const c of view.alert.cells) mark(MARK.warn, c); alive = true }
       if (view.warning) { for (const c of view.warning.cells) mark(MARK.warn, c); alive = true }
       for (const c of won) { mark(MARK.win, c); alive = true }
     }
-    marks.done(); if (cast && (lit.size !== cast.lit.size || [...lit].some((c) => !cast!.lit.has(c)))) { cast.lit = lit; alive = true } return alive
+    marks.done(); if (cast) cast.beat = !!view?.nudge; if (cast && (lit.size !== cast.lit.size || [...lit].some((c) => !cast!.lit.has(c)))) { cast.lit = lit; alive = true } return alive
   }
 
   /* ---------- A piece acts out its moves ---------- */
@@ -182,7 +182,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     const g = ground!, v = view!, help = v.mode === 'help' || !!v.explain
     if (g.touch) {
       const figure = figureAt(x, y); if (figure) return { p: point.copy(figure.base), cell: figure.cell }
-      const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }; const q = p.clone(); if (settings.flip && !g.standing) { q.x *= -1; q.z *= -1 } return { p, cell: g.touch(q, help ? g.cells : [...v.from, ...targets()]) }
+      const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }; const q = p.clone(); if (settings.flip && !g.standing) { q.x *= -1; q.z *= -1 } return { p, cell: g.touch(q, help || !(v.from.length + v.to.length) ? g.cells : [...v.from, ...targets()]) }
     }
     const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }
     const live = new Set(help ? [] : [...v.from, ...targets()]), own = v.held === null ? undefined : cast!.puppets.get(v.held)?.cell, full = new Map<Cell, number>(); if (own !== undefined) live.add(own)
@@ -264,7 +264,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
         else if (e.type === 'steps') { if (cast) cast.play(e.steps, e.done, { line: (cells) => { won = cells } }); else e.done() }
         else if (e.type === 'refuse') cast?.refuse(e.cell)
         else if (e.type === 'turn') cast?.age()
-        else if (e.type === 'over') { won = e.result.cells ?? []; const winners = e.result.winners.filter((s) => m.view.seats[s]?.player === 'person'); if (winners.length) cast?.cheer(winners) }
+        else if (e.type === 'over') { won = e.result.cells ?? []; const winners = e.result.winners.filter((s) => m.view.seats[s]?.player === 'person'); if (winners.length) cast?.cheer(winners, settings.dance) }
         wake()
       })
       return () => { off(); if (match === m) { match = null; touching = null } }

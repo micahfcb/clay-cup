@@ -171,12 +171,14 @@ class Director {
       }
     }
     const l = view.lesson, o = old?.lesson
-    if (l && view.mode !== 'help' && (!o || l.index !== o.index || l.state !== o.state || l.task !== o.task)) {
+    if (l && view.mode !== 'help' && (!o || l.index !== o.index || l.state !== o.state || l.task !== o.task || l.say !== o.say)) {
       if (l.state === 'done') {
         this.cue('lessonDone'); this.sound.say(said(view.game, 'wellDone'))
         const done = this.now.memory.learned[view.game] ?? []
         if (!done.includes(l.index)) this.remember({ learned: { ...this.now.memory.learned, [view.game]: [...done, l.index] } })
-      } else if (!o || l.index !== o.index) this.sound.say(said(view.game, l.say))
+      } else if (!o || l.index !== o.index || l.say !== o.say) this.sound.say(said(view.game, l.say))
+      // A tap during the demonstration starts the try at once. The coach then ends his rule first.
+      else if (l.state === 'try' && globalThis.speechSynthesis?.speaking) { /* He still speaks. */ }
       else if (l.state === 'try') this.sound.say(said(view.game, 'tryIt'))
       else if (l.state === 'again') this.sound.say(said(view.game, 'tryAgain'))
     }

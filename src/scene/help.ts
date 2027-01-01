@@ -9,12 +9,12 @@ import { clay } from './shade.ts'
 
 const GO = { c: linear('#3fa7c4'), gloss: 0.5 }, TAKE = { c: linear('#e5542f'), gloss: 0.5 }
 /** A rolled arrow along stops. Captures go over the piece in between. */
-function arrow(stops: Vector3[], take: boolean, upright = false): Clay {
+export function arrow(stops: Vector3[], take: boolean, upright = false, thick = 1): Clay {
   const m = new Clay(), points: V3[] = [], high = take ? 0.78 : 0.34, start = 0.42
   for (let i = 0; i + 1 < stops.length; i++) for (let k = i ? 1 : 0; k <= 14; k++) { const t = (i === 0 ? start : 0) + (1 - (i === 0 ? start : 0)) * (k / 14), a = stops[i], b = stops[i + 1], last = i + 2 === stops.length; const off = 0.1 + high * Math.sin(Math.PI * clamp(t, 0, last ? 0.96 : 1)) + (i === 0 ? 0.3 * (1 - t) : 0); points.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + (upright ? 0 : off), a.z + (b.z - a.z) * t + (upright ? off : 0)]) }
   const n = points.length, head = 5
-  m.add(tube(points.slice(0, n - head + 1), (t) => 0.06 + 0.012 * Math.sin(t * 9), 8, take ? TAKE : GO))
-  return m.add(tube(points.slice(n - head), (t) => 0.17 * (1 - t) + 0.012, 10, take ? TAKE : GO))
+  m.add(tube(points.slice(0, n - head + 1), (t) => (0.06 + 0.012 * Math.sin(t * 9)) * thick, 8, take ? TAKE : GO))
+  return m.add(tube(points.slice(n - head), (t) => 0.17 * thick * (1 - t) + 0.012, 10, take ? TAKE : GO))
 }
 
 export type Help = { root: Group; /** `upright`: in front of a standing board. */ arrows(moves: { stops: Vector3[]; take: boolean }[], upright?: boolean): void; hand(path: Vector3[] | null, upright?: boolean): void; step(time: number): boolean; dispose(): void }

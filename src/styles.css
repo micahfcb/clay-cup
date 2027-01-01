@@ -186,7 +186,12 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .lesson:active::before { border-image-source: url("/ui/key-down.webp"); }
 .lesson .picture { width: 19vh; }
 .is-long .lesson .picture { width: 13vh; margin-bottom: -.4vh; }
-.lesson b { position: absolute; left: 12%; top: 9%; font-size: var(--text-m); color: var(--brass); }
+/* The close-up pictures lie in the slab like a small window. The last lesson shows the whole board without a frame. */
+.lesson .picture.is-close { width: 19.4vh; aspect-ratio: 1.3; margin: 1.2vh 0 .4vh; border-radius: 2vh; overflow: hidden; box-shadow: inset 0 0 0 .35vh rgb(25 16 30 / .55), 0 .2vh 0 rgb(255 255 255 / .2); }
+.lesson .picture.is-close img { width: 100%; height: 100%; object-fit: cover; }
+.is-long .lesson .picture.is-close { width: 15.4vh; aspect-ratio: 1.45; margin-top: 1.4vh; border-radius: 1.4vh; }
+.lessons .tray.is-four { width: 84vh; } .is-four .lesson { width: calc((100% - 2vh) / 2); }
+.lesson b { text-shadow: 0 0 .5vh #1c1426, 0 .2vh .3vh #1c1426; z-index: 1; position: absolute; left: 12%; top: 9%; font-size: var(--text-m); color: var(--brass); }
 .lesson .is-done { position: absolute; right: 9%; top: 9%; width: 6.4vh; }
 .lessons > .coach { position: absolute; right: 0; bottom: 0; height: 27vh; width: auto; pointer-events: none; }
 

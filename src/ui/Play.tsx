@@ -59,7 +59,9 @@ export function Play({ now }: { now: Now }) {
   else if (v.mode === 'over' && v.result) say = <Say mood="think" key="over"><b>{line(g, v.result.why)}</b></Say>
 
   // Two seats: left and right. Around the table: 0 near, 1 left, 2 far, 3 right, so 1 stands over 0, and 2 over 3.
-  const n = v.seats.length, left: Seat[] = n > 2 ? [1, 0] : [0], right: Seat[] = n > 3 ? [2, 3] : n > 2 ? [2] : [1], small = SMALL_PLATES.includes(g) ? 'is-small' : ''
+  // In dominoes the table turns to the person who plays, and the plates turn with it.
+  const n = v.seats.length, near = g === 'dominoes' ? (v.viewer ?? 0) : 0, turned = (seats: number[]) => seats.map((s) => ((s + near) % n) as Seat)
+  const left = turned(n > 2 ? [1, 0] : [0]), right = turned(n > 3 ? [2, 3] : n > 2 ? [2] : [1]), small = SMALL_PLATES.includes(g) ? 'is-small' : ''
   const ask = v.warning || v.undoAsk !== null
   return (
     <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${g === 'mancala' ? 'has-top' : ''} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
