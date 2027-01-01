@@ -1,0 +1,35 @@
+/** Checkers on the street court: worn clay asphalt, a wire fence in late sun, a low wall, and a bench for captured discs. */
+import { Group, Mesh } from 'three'
+import { asset, loadTexture } from '../../assets.ts'
+import { geometry, loadMeshes } from '../../geometry.ts'
+import type { Ground, Pieces, Shared } from '../../ground.ts'
+import { disc, DISC } from '../../pieces/disc.ts'
+import { clay, type Light } from '../../shade.ts'
+import { COURT } from './layout.ts'
+
+export const light: Light = {
+  key: COURT.key, keyColor: [3.3, 2.2, 1.18], sky: [0.34, 0.5, 0.98], bounce: [0.4, 0.27, 0.22], front: [0.16, 0.17, 0.24], rim: [0.55, 0.5, 0.5], haze: [0.46, 0.5, 0.72],
+  shadeTint: [0.92, 0.97, 1.12], lightTint: [1.05, 1, 0.93], grade: [1.1, 1.08, 0.34, 0.74],
+}
+export const pieces: Pieces = {
+  kinds: ['man', 'king'], careless: 0.16,
+  body: (kind) => ({ radius: DISC.radius, height: kind === 'king' ? DISC.king : DISC.height }),
+  model: (kind, seat, kit, fine) => geometry(disc(seat, kit, kind === 'king', fine), true),
+}
+export async function open(shared: Shared): Promise<Ground> {
+  const [meshes, baked] = await Promise.all([loadMeshes(asset('models/court.bin')), loadTexture('textures/court.webp', { sharp: 4, down: true })])
+  const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [1.05, 0.75] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.9, 0.5] })
+  root.add(new Mesh(meshes[0], floor), new Mesh(meshes[1], things))
+  for (const m of root.children) { m.matrixAutoUpdate = false; m.frustumCulled = false }
+  const b = COURT.bench
+  return {
+    id: 'checkers', root, light, baked, field: COURT.field, floors: [floor], pieces, size: 0.5,
+    frame: { half: [COURT.half, COURT.half], top: 0.05, pitch: 57, fill: 0.9, angle: 11, shift: -0.03 },
+    cells: Array.from({ length: 64 }, (_, i) => i), full: 12,
+    show: Array.from({ length: 64 }, (_, cell) => cell).filter((c) => ((c >> 3) + c) % 2 === 1 && (c < 24 || c >= 40)).map((cell) => ({ kind: 'man', seat: cell < 24 ? 1 : 0, cell })),
+    at: (cell, out) => out.set((cell % 8) - 3.5, 0, (cell >> 3) - 3.5),
+    rest: (seat, n, out) => out.set(b.x + ((n % 2) - 0.5) * 0.36, COURT.floor + b.tall, b.z + (seat === 0 ? -1 : 1) * (b.long / 2 - 0.25 - (n >> 1) * 0.36)),
+    under: (x, z) => (Math.abs(x - b.x) < b.deep / 2 && Math.abs(z - b.z) < b.long / 2 ? COURT.floor + b.tall : Math.max(Math.abs(x), Math.abs(z)) < COURT.half ? 0 : COURT.floor),
+    dispose() { for (const g of meshes) g.dispose(); baked.dispose(); floor.dispose(); things.dispose() },
+  }
+}

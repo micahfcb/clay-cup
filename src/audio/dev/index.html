@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clay Cup sound desk</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 24px; background: #2b211b; color: #f3e6d4; }
+  section { margin: 0 0 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  h2 { flex-basis: 100%; font-size: 18px; margin: 0; }
+  button { font: inherit; min-height: 48px; padding: 8px 16px; border: 0; border-radius: 8px; background: #a9532c; color: #fff; }
+  pre { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>Sound desk</h1>
+<div id="desk"></div>
+<button id="measure" type="button">Measure everything</button>
+<pre id="report"></pre>
+<script type="module" src="./desk.ts"></script>
+</body>
+</html>

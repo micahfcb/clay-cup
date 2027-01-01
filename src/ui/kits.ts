@@ -1,0 +1,24 @@
+/** Which kit each side wears: if two kits are hard to tell apart, the second side changes into the away kit. */
+import { club, type Kit } from '../clubs.ts'
+import type { Side } from '../contract.ts'
+
+const lab = (hex: string): [number, number, number] => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.6299 * b)
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.026 * l + 0.7828 * m - 0.8087 * s]
+}
+/** How much of the disc each colour covers. */
+const share: Record<Kit['pattern'], number> = { plain: 0.85, stripes: 0.5, halves: 0.5, hoop: 0.65, sash: 0.75 }
+const blend = (k: Kit) => { const a = lab(k.a), b = lab(k.b), s = share[k.pattern]; return a.map((v, i) => v * s + b[i] * (1 - s)) }
+/** 0 is the same, about 0.1 is hard to tell apart on a small screen. */
+export const apart = (x: Kit, y: Kit) => { const a = blend(x), b = blend(y); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) }
+
+export function dress(clubs: string[]): Side[] {
+  const sides: Side[] = []
+  for (const id of clubs) {
+    const near = (away: boolean) => Math.min(9, ...sides.map((s) => apart(club(id)[away ? 'away' : 'home'], club(s.club)[s.away ? 'away' : 'home'])))
+    const same = sides.some((s) => s.club === id)
+    sides.push({ club: id, away: same || (near(false) < 0.17 && near(true) > near(false)) })
+  }
+  return sides
+}
