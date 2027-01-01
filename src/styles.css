@@ -238,13 +238,17 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .has-small .say .coach { height: 19vh; margin-bottom: -2vh; }
 .has-small .note { --pad: 1vh .8vh; } .has-small .note b { font-size: 3.1vh; line-height: 1.05; } .has-small .note { font-size: 2.6vh; line-height: 1.05; }
 .has-small.is-talking .plates.left { visibility: hidden; }
+/* In mancala a goal with its number stands at the side, so the coach speaks above the board. */
+.has-top .say { top: 1vh; bottom: auto; width: auto; grid-auto-flow: column; align-items: center; justify-content: start; }
+.has-top .say .coach { height: 18vh; margin: 0 -1vh 0 0; } .has-top .note { width: auto; max-width: 52vh; --pad: 1vh 1.6vh; }
+.has-top.is-talking .plates.left { visibility: hidden; }
 .plates { flex-direction: column; gap: 1.6vh; }
 .plates.is-small .plate { width: 16vh; height: 13vh; flex-direction: column; justify-content: center; gap: 0; padding: 1vh; }
 .plates.is-small .plate::before { border-width: 4.4vh; inset: -1.3vh; }
-.plates.is-small .plate .picture { height: 8vh; }
+.plates.is-small .plate .picture { height: 7.6vh; margin: -.4vh 0 0; }
 .plates.is-small .who { justify-items: center; }
 .plates.is-small .who .name { display: none; } .plates.is-small .who .short { display: block; font-size: 2.8vh; }
-.plates.is-small .whistles .art { width: 3vh; margin: 0; }
+.plates.is-small .whistles { margin-top: -.2vh; } .plates.is-small .whistles .art { width: 2.9vh; margin: 0; }
 .pips { gap: 1.1vh; padding: 1vh; }
 .pips i { width: max(20px, 3.6vh); height: max(20px, 3.6vh); background: url("/ui/key-dry.webp") center / 122% 122%; }
 .pips i.is-done { background: url("/ui/ball.webp") center / 122%; }

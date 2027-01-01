@@ -49,3 +49,6 @@ function coin(m: Mesh, kit: Colors, angle: number, out: number, fine: boolean) {
   const C = Math.cos(lean), S = Math.sin(lean), a = TAU / 4 - angle, c = Math.cos(a), s = Math.sin(a), turn = (p: V3): V3 => { const y = p[1] * C - p[2] * S, z = p[1] * S + p[2] * C; return [p[0] * c + z * s, y, -p[0] * s + z * c] }, far = out - 0.022
   m.add(one, (p) => { const q = turn(p); return [q[0] + Math.cos(angle) * far, q[1] + 0.112, q[2] + Math.sin(angle) * far] }, turn)
 }
+const EMPTY = emblemAt('lizard', 0.03, 0.03)
+/** Makes the relief weaker on skin and shirts, so that a face stays smooth. A place in the picture of the emblems does that, and this one is empty. */
+export function calm(m: Mesh): Mesh { for (let i = 0; i < m.em.length; i += 2) if (m.em[i] === 0) [m.em[i], m.em[i + 1]] = EMPTY; return m }

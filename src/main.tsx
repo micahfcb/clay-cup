@@ -1,10 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
-import { askToKeepStorage } from './shell.js'
+import { askToKeepStorage, healOldPage } from './shell.js'
 import { director } from './ui/director.ts'
 import './styles.css'
 
 askToKeepStorage()
+healOldPage()
 createRoot(document.getElementById('root')!).render(<App />)
 // The scene is large, so the title comes first and the scene joins it. `?flat` draws a plain board, for work on the screens.
 director.begin(document.getElementById('stage') as HTMLCanvasElement, async (canvas) =>

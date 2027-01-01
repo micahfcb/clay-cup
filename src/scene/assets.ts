@@ -1,7 +1,8 @@
 /** Files of the picture, loaded once per stage. Paths follow the page, so the game also runs in a subfolder. */
 import { ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Texture } from 'three'
+import { file } from '../files.ts'
 
-export const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
+export const asset = file
 export function loadTexture(path: string, o: { repeat?: boolean; sharp?: number; /** The first row of the picture is v 0. */ down?: boolean } = {}): Promise<Texture> {
   const loader = new ImageBitmapLoader(); loader.setOptions({ imageOrientation: o.down ? 'none' : 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   return loader.loadAsync(asset(path)).then((image) => {

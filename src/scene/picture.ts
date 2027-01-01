@@ -1,5 +1,5 @@
 /** Small pictures for the menus, drawn from the real models in the light of the scene. Transparent around the model. */
-import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, type Object3D, type Texture, type WebGLRenderer } from 'three'
+import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, type InstancedMesh, type Object3D, type Texture, type WebGLRenderer } from 'three'
 import { CLUBS, club } from '../clubs.ts'
 import type { Piece, Seat, Subject } from '../contract.ts'
 import { EMBLEMS, emblemAt } from './emblems.ts'
@@ -42,7 +42,10 @@ export async function draw(renderer: WebGLRenderer, shared: Shared, white: Textu
     let pieces: Pieces, kind = 'plaque', side = { club: CLUBS[0].id, away: false }, seat: Seat = 0, r = 0.52, mid = 0.1, pitch = 72
     if ('emblem' in subject) { const name = EMBLEMS.includes(subject.emblem) ? subject.emblem : club(subject.emblem).emblem; side = { club: CLUBS.find((c) => c.emblem === name)!.id, away: false }; pieces = { kinds: [kind], careless: 0, body: () => ({ radius: 0.5, height: 0.2 }), model: () => geometry(plaque(name), true) } }
     else { pieces = (await loadGround(subject.game, classic)).pieces; ({ kind, side } = subject); seat = subject.seat ?? 0; const b = pieces.body(kind), tall = b.height + (kind === 'king' && subject.game === 'checkers' ? 0.34 : 0); r = Math.hypot(b.radius, tall / 2) * (kind === 'king' ? 0.94 : 1.04); mid = tall / 2; pitch = tall > b.radius * 2 ? 20 : 50 }
-    const kits = Array.from({ length: seat + 1 }, () => colors(side)), troupe = createTroupe({ ...pieces, kinds: [kind] }, kits, shared, 1, 1), a = actor(kind, seat, 3.3); troupe.draw([a]); scene.add(troupe.root); free.push(() => troupe.dispose()); see(r, mid, pitch)
+    const kits = Array.from({ length: seat + 1 }, () => colors(side)), troupe = createTroupe({ ...pieces, kinds: [kind] }, kits, shared, 1, 1), a = actor(kind, seat, 3.3); troupe.draw([a]); scene.add(troupe.root)
+    // Framed by the real model, so that no crown and no base is cut.
+    if (kind !== 'plaque') for (const m of troupe.root.children as InstancedMesh[]) if (m.count) { m.geometry.computeBoundingBox(); const { min, max } = m.geometry.boundingBox!, t = (pitch * Math.PI) / 180, wide = Math.max(max.x, -min.x, max.z, -min.z), half = (max.y - min.y) / 2; mid = (max.y + min.y) / 2; r = Math.max(wide, half * Math.cos(t) + wide * Math.sin(t)) * 1.07 }
+    free.push(() => troupe.dispose()); see(r, mid, pitch)
   }
   const target = new WebGLRenderTarget(size, size, { samples: 4 }), back = keepLight(), old = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size; const pen = canvas.getContext('2d')!

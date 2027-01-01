@@ -1,4 +1,5 @@
 /** Small made things that every screen uses: slabs, keys, signs, pictures of pieces. */
+import { file } from '../files.ts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { club } from '../clubs.ts'
 import type { Cue, Level, Subject } from '../contract.ts'
@@ -36,7 +37,7 @@ export function Bar({ sign, children, label, onPress, cue = 'press', disabled, m
     </button>
   )
 }
-const art = (name: string) => `./ui/${name}.webp`
+const art = (name: string) => file(`ui/${name}.webp`)
 export const Art = ({ name, className = '' }: { name: string; className?: string }) => <img className={`art ${className}`} src={art(name)} alt="" draggable={false} />
 
 /** Opens a dialog, and puts the keyboard on what is chosen there. */

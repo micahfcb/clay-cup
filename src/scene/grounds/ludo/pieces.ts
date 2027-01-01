@@ -7,7 +7,7 @@ import type { Body, Pieces } from '../../ground.ts'
 import type { Colors } from '../../kit.ts'
 import { ball, block, dim, linear, Mesh, type V3 } from '../../mesh.ts'
 import { paint } from '../chess/paint.ts'
-import { base, FOOT_RADIUS } from './base.ts'
+import { base, calm, FOOT_RADIUS } from './base.ts'
 
 export const DIE = 0.76
 const files = await loadMeshes(asset('models/ludo-runners.bin'))
@@ -37,6 +37,6 @@ export const pieces: Pieces = {
     // Skin and hair differ for each seat.
     paint(m, files[seat * 2 + (light ? 1 : 0)], seat < 2 ? 'rook' : 'bishop', seat, kit)
     // The file looks toward -z, and a model looks toward the camera.
-    return geometry(new Mesh().place(m, [0, 0, 0], Math.PI), true)
+    return geometry(new Mesh().place(calm(m), [0, 0, 0], Math.PI), true)
   },
 }

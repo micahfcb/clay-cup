@@ -32,6 +32,7 @@ export class Cast {
   puppets = new Map<number, Puppet>(); balls: Ball[] = []; line = new Line(); dents: Dent[] = []
   time = 0; captures = 0; sound: (cue: Cue) => void = () => {}
   /** Where the camera leans to, and how much. */ focus = new Vector3(); push = 0; shake = 0
+  /** Cells whose top piece shines, in place of a ring. */ lit = new Set<Cell>()
   private ground: Ground; private flip: () => boolean; private calm: () => boolean; private tick = -1
   constructor(ground: Ground, flip: () => boolean, calm: () => boolean) { this.ground = ground; this.flip = flip; this.calm = calm }
 
@@ -252,6 +253,8 @@ export class Cast {
     const tick = Math.floor(this.time * 12), pose = tick !== this.tick; this.tick = tick; let awake = false
     for (const p of this.puppets.values()) {
       if (acting(p, this.time)) { awake = true; continue }
+      const shine = this.lit.size > 0 && !p.led && !p.held && this.lit.has(p.cell) && this.on(p.cell) === p ? 0.1 : 0
+      if (p.rise !== shine) { p.rise = Math.abs(p.rise - shine) < 0.002 ? shine : toward(p.rise, shine, 14, dt); if (!p.led) p.glow = p.rise * 2.5; awake = true }
       const since = held12(this.time - p.landed), frame = Math.round(since * 12)
       if (!p.led) {
         const goal = p.held ? p.drag ?? p.base : p.base, x0 = p.pos.x, z0 = p.pos.z, k = p.drag ? 24 : 18

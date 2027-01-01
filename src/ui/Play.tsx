@@ -1,4 +1,5 @@
 /** What lies over the board during a match or a lesson. It stays in the side strips, beside the board. */
+import { freshPage } from '../shell.js'
 import { useEffect, type ReactNode } from 'react'
 import { club } from '../clubs.ts'
 import type { MatchView, Seat } from '../contract.ts'
@@ -61,7 +62,7 @@ export function Play({ now }: { now: Now }) {
   const n = v.seats.length, left: Seat[] = n > 2 ? [1, 0] : [0], right: Seat[] = n > 3 ? [2, 3] : n > 2 ? [2] : [1], small = SMALL_PLATES.includes(g) ? 'is-small' : ''
   const ask = v.warning || v.undoAsk !== null
   return (
-    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
+    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${g === 'mancala' ? 'has-top' : ''} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
       {!l && <div className={`corner top left plates ${small}`}>{left.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {!l && <div className={`corner top right plates ${small}`}>{right.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
       {l && <div className="corner top right pips" aria-label={`Lesson ${l.index + 1} of ${l.count}`}>{Array.from({ length: l.count }, (_, i) => <i key={i} className={(i === l.index ? l.state === 'done' : learned.includes(i)) ? 'is-done' : i === l.index ? 'is-now' : ''} />)}</div>}
@@ -96,7 +97,7 @@ export function Loading({ part, failed }: { part: number; failed?: boolean }) {
   return (
     <main className="screen loading">
       {failed
-        ? <div className="slab sheet"><Coach mood="think" /><h2>That did not work</h2><Bar main sign="again" label="Try again" onPress={() => location.reload()} /><Bar sign="home" label="Home" cue="back" onPress={() => director.go('title')} /></div>
+        ? <div className="slab sheet"><Coach mood="think" /><h2>That did not work</h2><Bar main sign="again" label="Try again" onPress={freshPage} /><Bar sign="home" label="Home" cue="back" onPress={() => director.go('title')} /></div>
         : <div className="track" role="progressbar" aria-valuenow={Math.round(part * 100)} aria-label="Loading"><div className="runner" style={{ transform: `translateX(${part * 100}%)` }}><Art name="ball" /></div><div className="plank" /></div>}
     </main>
   )

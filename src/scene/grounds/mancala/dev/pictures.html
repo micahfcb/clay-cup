@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><title>Pictures</title><body style="background:#4a403a;margin:12px;display:flex;flex-wrap:wrap;gap:8px"><canvas id="c" style="width:2px;height:2px"></canvas>
+<!doctype html><meta charset="utf-8"><title>Pictures</title><body style="background:#4a403a;margin:12px;display:flex;flex-wrap:wrap;align-items:start;gap:8px"><canvas id="c" style="width:2px;height:2px"></canvas>
 <script type="module">
 import { createStage } from '/src/scene/index.ts'
 const stage = createStage(document.querySelector('canvas')), q = new URLSearchParams(location.search), game = q.get('game') ?? 'mancala', kinds = (q.get('kinds') ?? 'stone,man').split(',')

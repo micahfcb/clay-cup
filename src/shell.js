@@ -19,3 +19,16 @@ export function askToKeepStorage() {
 export function prefersReducedMotion() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/** Loads the page again past the browser's own copy. After a new release the old copy can ask for files that are gone. */
+export function freshPage() {
+  const to = new URL(location.href); to.searchParams.set('fresh', Date.now().toString(36)); location.replace(to);
+}
+
+/** When a part of the game cannot load, gets a fresh page, once per visit. */
+export function healOldPage() {
+  addEventListener('vite:preloadError', () => {
+    try { if (sessionStorage.getItem('healed')) return; sessionStorage.setItem('healed', '1'); } catch { return; }
+    freshPage();
+  });
+}

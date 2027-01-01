@@ -1,1 +1,1 @@
-export const GAMES: import('./contract.ts').GameId[] = ['checkers', 'chess']
+export const GAMES: import('./contract.ts').GameId[] = ['checkers', 'chess', 'four', 'mancala']

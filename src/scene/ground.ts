@@ -58,6 +58,8 @@ export interface Ground {
   focus?: [number, number, number, number]
   /** Half the size of the mark on this cell, when cells differ. */
   spot?(cell: Cell): number
+  /** True where a ring would be hidden by the piece. There the piece itself rises a little and glows. */
+  shines?(cell: Cell): boolean
   /** Wears the colours of the sides. Called after opening, when sides change, when the board is turned, and for the menu picture. */
   dress?(kits: Colors[], flip: boolean): void
   /** Stands a piece itself, in place of `at` and `stack`: heaps, hands, chains, two on one cell. `all`: what is on the board at that moment. */
@@ -99,6 +101,7 @@ export const GROUNDS: Partial<Record<GameId, () => Promise<Place>>> = {
   mancala: () => import('./grounds/mancala/index.ts'),
   ludo: () => import('./grounds/ludo/index.ts'),
   dominoes: () => import('./grounds/dominoes/index.ts'),
+  morris: () => import('./grounds/morris/index.ts'),
   reversi: () => import('./grounds/reversi/index.ts'),
 }
 const sets = new Map<GameId, Promise<Pieces>>()

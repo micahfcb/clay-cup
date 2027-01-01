@@ -1,4 +1,5 @@
 /** Title, shelf, setup of a match, and the switches. */
+import { file } from '../files.ts'
 import { useEffect, useRef, useState } from 'react'
 import { CLUBS } from '../clubs.ts'
 import type { Level, Seat, Side } from '../contract.ts'
@@ -44,7 +45,7 @@ export function Shelf({ now }: { now: Now }) {
       <div className="boards" ref={row} onScroll={look}>
         {games.map((g) => (
           <button key={g} type="button" className="board" data-last={g === now.game || undefined} onClick={() => { director.cue('pick'); director.pick(g) }}>
-            <img className="board-picture" src={`./ui/boards/${g}.webp`} alt="" draggable={false} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+            <img className="board-picture" src={file(`ui/boards/${g}.webp`)} alt="" draggable={false} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
             <span className="nameplate">{GAME_NAMES[g]}</span>
           </button>
         ))}

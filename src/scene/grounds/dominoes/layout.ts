@@ -6,10 +6,10 @@
 export const BUS = {
   /** Toward the sun, through the window at the far side. */
   key: [-0.46, 0.66, -0.6] as [number, number, number], field: [-7.9, -5.2, 15.8, 11.2] as [number, number, number, number], pitch: 56,
-  /** Half width, far and near edge of the table, and its corners. */ wide: 6.12, far: -4.62, near: 5.5, round: 1.1,
+  /** Half width, far and near edge of the table, and its corners. */ wide: 6.12, far: -4.62, near: 5.5, round: 0.6,
   /** Middle and half depth of the part for the chain, and its half width. */ mid: -0.14, deep: 3.2, half: 5.62,
   /** Height of the benches at the sides, where the hands of the left and the right seat lie. */ bench: -0.12,
-  /** The rack of the own hand: middle, height of its middle, and how it leans toward the viewer. */ rack: 4.28, rise: 0.27, lean: 0.24,
+  /** The rack of the own hand: middle, height of its middle, and how it leans toward the viewer. */ rack: 4.28, rise: 0.17, lean: 0.13,
   /** Middle of the far hands and of the pile. */ shelf: -4.0, pile: 4.72, /** Size of tiles that lie in other hands and on the pile. */ small: 0.5,
 }
 /** Length of the verge outside before it repeats. */

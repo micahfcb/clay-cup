@@ -30,8 +30,8 @@ export async function open(shared: Shared): Promise<Ground> {
   return {
     id: 'tictactoe', root, light, baked, field: YARD.field, floors: [floor], pieces, size: 0.5,
     frame: { half: [1.75, 1.66], top: 2.02, pitch: 50, fill: 0.95, angle: 11, shift: -0.01 }, focus: [0, 0, 4.2, 9],
-    // The cut of the menu picture: from the front of the grid up to the top of the blackboard.
-    outline: [[-1.72, 0.03, 1.66], [1.72, 0.03, 1.66], [2, 1.62, -2.02], [-2, 1.62, -2.02]],
+    // The cut of the menu picture: from the front of the grid up to the top of the blackboard, without the things at the sides.
+    outline: [[-1.64, 0.03, 1.66], [1.64, 0.03, 1.66], [1.64, 0.55, -2.02], [2, 0.55, -2.02], [2, 1.62, -2.02], [-2, 1.62, -2.02], [-2, 0.55, -2.02], [-1.64, 0.55, -2.02]],
     cells: Array.from({ length: 15 }, (_, i) => i as Cell), full: 0,
     show: [[0, 1], [2, 0], [4, 0], [5, 1], [6, 0], [8, 1]].map(([cell, seat]) => ({ kind: seat ? 'boots' : 'ball', seat: seat as 0 | 1, cell })),
     at,

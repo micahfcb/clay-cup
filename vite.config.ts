@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { globSync, readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -22,8 +23,18 @@ function buildId(): Plugin {
   }
 }
 
-export default defineConfig({
+// The version of every file in public/, from its content. src/files.ts and the style sheet put it behind the address.
+const FILES = Object.fromEntries(globSync('public/**/*.{webp,bin}').sort().map((f) => [f.slice(7), createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 8)]))
+function versionedStyles(): Plugin {
+  return {
+    name: 'versioned-styles', apply: 'build', enforce: 'pre',
+    transform(code, id) { if (id.endsWith('.css')) return code.replace(/url\("\/([^"?]+)"\)/g, (all, f) => (FILES[f] ? `url("/${f}?v=${FILES[f]}")` : all)) },
+  }
+}
+
+export default defineConfig(({ command }) => ({
+  define: { FILE_VERSIONS: JSON.stringify(command === 'build' ? FILES : {}) },
   base: './',                 // relative URLs: works under /<repo>/ and survives a rename
   build: { outDir: 'docs' },  // Pages serves main /docs; commit docs/
-  plugins: [react(), buildId()],
-})
+  plugins: [react(), versionedStyles(), buildId()],
+}))

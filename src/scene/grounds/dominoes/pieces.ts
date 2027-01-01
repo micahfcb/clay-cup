@@ -28,8 +28,9 @@ function disc(x: number, y: number, z: number, r: number, n: number, c: V3, sky 
 function body(c: V3, fine: boolean): Mesh {
   const m = block(W, TALL, D, 0.085, (_p, n) => ({ c: dim(c, 0.9 + 0.1 * Math.max(...n.map(Math.abs))), gloss: 0.62 }), fine ? [4, 1, 8] : [2, 1, 4], false, { light: !fine, skip: ['-y'] })
   for (let i = 0; i < m.pos.length; i += 3) { const [x, y, z] = [m.pos[i], m.pos[i + 1], m.pos[i + 2]]; m.pos[i] = x * (1 + 0.012 * Math.sin(z * 4 + 1)); m.pos[i + 1] = y + TALL / 2; m.pos[i + 2] = z * (1 + 0.006 * Math.sin(x * 7)) }
-  // Wide, calm fingerprints: the dots must stay the loudest.
-  for (let i = 0; i < m.uv.length; i++) m.uv[i] *= 0.5
+  // Wide, calm fingerprints: the dots must stay the loudest. A place in the picture of the emblems makes the relief weaker, and this one is empty.
+  for (let i = 0; i < m.uv.length; i++) m.uv[i] *= 0.45
+  for (let i = 0; i < m.em.length; i += 2) [m.em[i], m.em[i + 1]] = EMPTY
   return m
 }
 function face(a: number, b: number, fine: boolean): Mesh {
@@ -44,6 +45,7 @@ function face(a: number, b: number, fine: boolean): Mesh {
   }
   return m
 }
+const EMPTY = emblemAt('lizard', 0.03, 0.03)
 const same = (k: Colors) => k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02)
 /** Kit, frame and emblem. */
 function back(kit: Colors, fine: boolean): Mesh {
@@ -71,6 +73,6 @@ const none = () => { const m = new Mesh(), a = m.point([0, 0, 0], [0, 1, 0], { c
 const KINDS = Array.from({ length: 49 }, (_, i) => `d${Math.floor(i / 7)}${i % 7}`)
 export const pieces: Pieces = {
   kinds: [...KINDS, 'back'], careless: 0,
-  body: (): Body => ({ radius: 0.6, height: TALL }),
+  body: (): Body => ({ radius: 1, height: TALL, box: [W / 2, D / 2], weight: 0.6 }),
   model: (kind, seat: Seat, kit: Colors, fine: number): BufferGeometry => geometry(kind === 'back' ? back(kit, fine > 0.7) : seat ? none() : face(Number(kind[1]), Number(kind[2]), fine > 0.7), true),
 }

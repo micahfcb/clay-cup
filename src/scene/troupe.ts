@@ -8,14 +8,14 @@ import { ball, mixed } from './mesh.ts'
 import { clay } from './shade.ts'
 
 /** A piece as it is seen now. `lean`: tilt around x and z. `flat`: height, 1 is normal; the width follows, so that no clay is lost. */
-export type Actor = { kind: string; seat: Seat; pos: Vector3; yaw: number; lean: [number, number]; flat: number; size: number; seed: number; glow: number; dim: number; shown: boolean }
-export const actor = (kind: string, seat: Seat, seed: number): Actor => ({ kind, seat, pos: new Vector3(), yaw: 0, lean: [0, 0], flat: 1, size: 1, seed, glow: 0, dim: 1, shown: true })
+export type Actor = { kind: string; seat: Seat; pos: Vector3; yaw: number; lean: [number, number]; flat: number; size: number; seed: number; glow: number; dim: number; shown: boolean; /** Drawn a little higher, to be noticed. */ rise: number }
+export const actor = (kind: string, seat: Seat, seed: number): Actor => ({ kind, seat, pos: new Vector3(), yaw: 0, lean: [0, 0], flat: 1, size: 1, seed, glow: 0, dim: 1, shown: true, rise: 0 })
 
 /** Radius of the clay ball that a captured piece becomes. Its kind is '_ball'. */
 export const BALL = 0.17
 const kneaded = (kit: Colors) => geometry(ball(BALL, 9, (p) => { const k = Math.sin(p[0] * 21 + Math.sin(p[1] * 17) * 1.6 + p[2] * 9); return { c: k > 0.35 ? kit.b : k < -0.75 ? kit.trim : mixed(kit.a, kit.b, k > 0.2 ? 0.5 : 0), gloss: 0.5 } }), true)
 
-const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), scale = new Vector3()
+const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ'), scale = new Vector3(), place = new Vector3()
 export type Troupe = { root: Object3D; draw(actors: Iterable<Actor>): void; dispose(): void }
 
 export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fine: number, most: number): Troupe {
@@ -34,7 +34,7 @@ export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fin
       for (const a of actors) {
         const s = a.shown && sets.get(`${a.seat}${a.kind}`); if (!s || s.mesh.count >= most) continue
         const i = s.mesh.count++, wide = a.size / Math.sqrt(a.flat); euler.set(a.lean[0], a.yaw, a.lean[1]); turn.setFromEuler(euler); scale.set(wide, a.size * a.flat, wide)
-        s.mesh.setMatrixAt(i, matrix.compose(a.pos, turn, scale)); s.self.setXYZW(i, (a.seed * 0.377) % 1, (a.seed * 0.619) % 1, a.glow, a.dim)
+        s.mesh.setMatrixAt(i, matrix.compose(a.rise ? place.copy(a.pos).setY(a.pos.y + a.rise) : a.pos, turn, scale)); s.self.setXYZW(i, (a.seed * 0.377) % 1, (a.seed * 0.619) % 1, a.glow, a.dim)
       }
       for (const s of sets.values()) { s.mesh.visible = s.mesh.count > 0; if (s.mesh.visible) { s.mesh.instanceMatrix.needsUpdate = true; s.self.needsUpdate = true } }
     },
