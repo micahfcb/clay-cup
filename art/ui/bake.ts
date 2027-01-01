@@ -9,7 +9,7 @@ import { title } from './title.ts'
 import { march } from './lib/march.ts'
 import { SIGN_COLS, SIGN_ORDER } from '../../src/ui/signs.ts'
 import { SIGNS } from './signs.ts'
-import { coach, cup, people, POSES, robot, shake, soccer, whistle } from './things.ts'
+import { coach, cup, one, people, POSES, robot, shake, soccer, whistle } from './things.ts'
 
 const out = new URL('../../public/ui/', import.meta.url).pathname
 export const CLAY = { bone: '#d9bf97', night: '#3f455c', fired: '#92341b', pale: '#7d766e', brass: '#cf9a55', wood: '#8a5730' }
@@ -44,8 +44,9 @@ const jobs: Record<string, () => void> = {
   'whistle-on': () => save(`${out}whistle-on.webp`, march(whistle(true), 132, 100, { span: 1.35, cx: -0.06, pitch: 22, yaw: 14 }), 84),
   'robot': () => save(`${out}robot.webp`, march(robot, 220, 200, { span: 1.85, cy: 0.8, pitch: 12, yaw: -14 }), 84),
   'people': () => save(`${out}people.webp`, march(people, 260, 200, { span: 1.78, cy: 0.56, pitch: 10 }), 84),
+  'person': () => save(`${out}person.webp`, march(one, 170, 200, { span: 1.78, cy: 0.56, pitch: 10 }), 84),
   'ball': () => save(`${out}ball.webp`, march(soccer, 200, 200, { span: 1.95, cy: -0.06, pitch: 30 }), 84),
-  'shake': () => save(`${out}shake.webp`, march(shake, 420, 210, { span: 1.35, pitch: 14 }), 84),
+  'shake': () => save(`${out}shake.webp`, march(shake, 440, 200, { span: 1.32, pitch: 14 }), 84),
   'cup': () => save(`${out}cup.webp`, march(cup, 300, 340, { span: 2.35, cy: 0.9, pitch: 16, yaw: 10 }), 84),
   'plate': () => save(`${out}plate.webp`, slab({ w: 300, h: 104, r: 30, color: CLAY.bone, height: 11, bevel: 10, seed: 51, prints: 2, rough: 0.8 }), 80),
   'plate-on': () => save(`${out}plate-on.webp`, slab({ w: 300, h: 104, r: 30, color: CLAY.bone, height: 15, bevel: 11, seed: 51, prints: 2, rim: true, rough: 0.8 }), 82),
@@ -54,6 +55,10 @@ const jobs: Record<string, () => void> = {
     save(`${out}wood.webp`, relief(W, H, [{ d: out1, height: 20, bevel: 9, mat: 'wood', color: CLAY.wood, wobble: 0.3 }, { d: inner, height: -11, bevel: 6, mat: 'wood', color: '#6d4324', wobble: 0.2 }], { scale: 1.25, seed: 71 }), 74)
   },
   'plank': () => save(`${out}plank.webp`, relief(900, 110, [{ d: box(450, 52, 436, 34, 7), height: 16, bevel: 6, mat: 'wood', color: CLAY.wood, wobble: 0.5 }], { scale: 1.5, seed: 83 }), 78),
+  'brass': () => {
+    const pin = (x: number): Layer => ({ d: (a, b) => Math.hypot(a - x, b - 42) - 5, height: 3, bevel: 4, mat: 'brass', color: '#a8793c', wobble: 0 })
+    save(`${out}brass.webp`, relief(320, 84, [{ d: box(160, 42, 150, 32, 9), height: 6, bevel: 4, mat: 'brass', color: '#d3a25f', wobble: 0.15 }, pin(24), pin(296)], { scale: 1.5, seed: 61 }), 80)
+  },
   'device': () => {
     const a = box(130, 92, 108, 70, 20)
     save(`${out}device.webp`, relief(260, 184, [

@@ -3,8 +3,9 @@ import { useEffect, type ReactNode } from 'react'
 import { club } from '../clubs.ts'
 import type { MatchView, Seat } from '../contract.ts'
 import { director, type Now } from './director.ts'
+import { face, SMALL_PLATES } from './faces.ts'
 import { Switches } from './Menus.tsx'
-import { Art, Bar, clubName, Coach, Key, Picture, Sign, Whistles, type Mood } from './parts.tsx'
+import { Art, Bar, clubName, Coach, Key, open, Picture, Sign, Whistles, type Mood } from './parts.tsx'
 import { line } from './words.ts'
 
 const isPerson = (v: MatchView, seat: Seat) => v.seats[seat].player === 'person'
@@ -13,7 +14,7 @@ function Plate({ v, seat }: { v: MatchView; seat: Seat }) {
   const s = v.seats[seat], on = v.mode !== 'over' && v.turn === seat, robot = s.player !== 'person'
   return (
     <div className={`plate ${on ? 'is-on' : ''} ${on && robot ? 'is-thinking' : ''}`} aria-current={on || undefined}>
-      <Picture of={{ game: v.game, kind: v.pieces.find((p) => p.seat === seat)?.kind ?? 'man', side: s, seat }} size={200} />
+      <Picture of={face(v.game, s, seat)} size={200} />
       <span className="who"><span className="name">{clubName(s.club)}</span><span className="short" aria-hidden="true">{club(s.club).short}</span>{s.player !== 'person' && <Whistles level={s.player} />}</span>
     </div>
   )
@@ -33,14 +34,15 @@ export function Play({ now }: { now: Now }) {
   }, [])
   if (now.loading !== null || !v) return <Loading part={now.loading ?? 0} failed={now.failed} />
   const m = director.match!, g = v.game, help = v.mode === 'help', two = v.seats.filter((s) => s.player === 'person').length > 1
-  const mine = isPerson(v, v.turn), l = v.lesson
+  const mine = isPerson(v, v.turn), l = v.lesson, learned = now.memory.learned[g] ?? []
 
   let say: ReactNode = null
-  if (help) {
-    const e = v.explain, rule = e?.now?.[0]?.rule
+  if (v.choose) say = <Say mood="talk" key="choose"><b>{line(g, 'promoteAsk')}</b></Say>
+  else if (help) {
+    const e = v.explain, rules = [...new Set((e?.now ?? []).map((n) => n.rule))].filter((r) => r !== e!.rule).slice(0, 4)
     say = (
       <Say mood={e ? 'point' : 'talk'} key={e ? e.name + e.rule : 'tap'}>
-        {e ? <>{e.name !== 'board' && <b>{line(g, e.name)}</b>}<span>{line(g, e.rule)}</span>{rule && rule !== e.rule && <em>{line(g, rule)}</em>}</> : <b>{line(g, 'tapPiece')}</b>}
+        {e ? <>{e.name !== 'board' && e.name !== g && <b>{line(g, e.name)}</b>}<span>{line(g, e.rule)}</span>{rules.map((r, i) => <em key={r} className={i ? 'way' : ''}>{line(g, r)}</em>)}</> : <b>{line(g, 'tapPiece')}</b>}
       </Say>
     )
   } else if (v.warning) say = <Say mood="think" tone="warn" key="warn"><b>{line(g, 'lookOut')}</b></Say>
@@ -52,15 +54,23 @@ export function Play({ now }: { now: Now }) {
     </Say>
   )
   else if (v.hint) say = <Say mood="point" key="hint"><b>{line(g, v.hint.why)}</b></Say>
+  else if (now.alarm && v.alert) { const [head, rest] = line(g, now.alarm).split('! '); say = <Say mood="point" tone="warn" key="alarm"><b>{rest ? `${head}!` : head}</b>{rest && <span>{rest}</span>}</Say> }
   else if (v.mode === 'over' && v.result) say = <Say mood="think" key="over"><b>{line(g, v.result.why)}</b></Say>
 
+  // Two seats: left and right. Around the table: 0 near, 1 left, 2 far, 3 right, so 1 stands over 0, and 2 over 3.
+  const n = v.seats.length, left: Seat[] = n > 2 ? [1, 0] : [0], right: Seat[] = n > 3 ? [2, 3] : n > 2 ? [2] : [1], small = SMALL_PLATES.includes(g) ? 'is-small' : ''
   const ask = v.warning || v.undoAsk !== null
   return (
-    <main className={`play ${now.ended ? 'is-over' : ''}`} inert={now.paused || now.ended}>
-      {!l && <div className="corner top left"><Plate v={v} seat={0} /></div>}
-      {!l && <div className="corner top right"><Plate v={v} seat={1} /></div>}
-      {l && <div className="corner top right pips" aria-label={`Lesson ${l.index + 1} of ${l.count}`}>{Array.from({ length: l.count }, (_, i) => <i key={i} className={i < l.index || (i === l.index && l.state === 'done') ? 'is-done' : i === l.index ? 'is-now' : ''} />)}</div>}
+    <main className={`play ${now.ended ? 'is-over' : ''} ${small && 'has-small'} ${say ? 'is-talking' : ''}`} inert={now.paused || now.ended}>
+      {!l && <div className={`corner top left plates ${small}`}>{left.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
+      {!l && <div className={`corner top right plates ${small}`}>{right.map((s) => <Plate key={s} v={v} seat={s} />)}</div>}
+      {l && <div className="corner top right pips" aria-label={`Lesson ${l.index + 1} of ${l.count}`}>{Array.from({ length: l.count }, (_, i) => <i key={i} className={(i === l.index ? l.state === 'done' : learned.includes(i)) ? 'is-done' : i === l.index ? 'is-now' : ''} />)}</div>}
       {say}
+      {v.choose && (
+        <div className="slab choice" role="group" aria-label={line(g, 'promoteAsk')}>
+          {v.choose.kinds.map((kind, i) => <button key={kind} type="button" className="pick" autoFocus={!i} aria-label={line(g, kind)} onClick={() => { director.cue('pick'); m.pick(kind) }}><Picture of={{ game: g, kind, side: v.seats[v.turn], seat: v.turn }} size={300} /><span>{line(g, kind)}</span></button>)}
+        </div>
+      )}
       <div className="corner bottom left keys">
         {help ? null : ask ? (
           v.warning
@@ -72,11 +82,11 @@ export function Play({ now }: { now: Now }) {
       <div className="corner bottom right keys">
         {help ? <Key main sign="check" label="Back to the match" cue="back" onPress={() => m.help(false)} autoFocus />
           : l?.state === 'done'
-            ? <><Key sign="home" label="Stop learning" cue="back" onPress={() => director.go('setup')} />{l.index + 1 < l.count ? <Key main sign="next" label="Next lesson" onPress={() => m.nextLesson()} autoFocus /> : <Key main sign="play" label="Play a match" onPress={() => director.play()} autoFocus />}</>
+            ? <><Key sign="home" label="Stop learning" cue="back" onPress={() => director.go('lessons')} />{l.index + 1 < l.count ? <Key main sign="next" label="Next lesson" onPress={() => m.nextLesson()} autoFocus /> : <Key main sign="play" label="Play a match" onPress={() => director.play()} autoFocus />}</>
             : <><Key sign="pause" label="Pause" onPress={() => director.pause(true)} />{l ? <Key sign="next" label="Skip this lesson" disabled={l.index + 1 >= l.count} onPress={() => m.nextLesson()} /> : <Key sign="help" label="How does it move?" onPress={() => m.help(true)} />}</>}
       </div>
       {v.viewer === null && !now.ended && v.mode === 'play' && two && (
-        <div className="curtain"><div className="slab sheet"><Picture of={{ game: g, kind: 'man', side: v.seats[v.turn], seat: v.turn }} size={200} /><h2>{clubName(v.seats[v.turn].club)}</h2><Bar main sign="check" label="I am here" onPress={() => m.openCurtain()} autoFocus /></div></div>
+        <div className="curtain"><div className="slab sheet"><Picture of={face(g, v.seats[v.turn], v.turn)} size={200} /><h2>{clubName(v.seats[v.turn].club)}</h2><Bar main sign="check" label="I am here" onPress={() => m.openCurtain()} autoFocus /></div></div>
       )}
     </main>
   )
@@ -95,12 +105,12 @@ export function Loading({ part, failed }: { part: number; failed?: boolean }) {
 export function Pause({ now }: { now: Now }) {
   const lesson = now.view?.lesson
   return (
-    <dialog className="cover" ref={(d) => { if (d && !d.open) d.showModal() }} onCancel={(e) => { e.preventDefault(); director.pause(false) }}>
+    <dialog className="cover" ref={open} onCancel={(e) => { e.preventDefault(); director.pause(false) }}>
       <div className="slab sheet pause">
         <div className="row"><Bar main className="big" sign="play" label="Continue" onPress={() => director.pause(false)} autoFocus /></div>
         <div className="row">
           {!lesson && <Bar sign="again" label="New match" onPress={() => director.again()} />}
-          <Bar sign="home" label={lesson ? 'Stop' : 'Home'} cue="back" onPress={() => director.go(lesson ? 'setup' : 'title')} />
+          <Bar sign="home" label={lesson ? 'Stop' : 'Home'} cue="back" onPress={() => director.go(lesson ? 'lessons' : 'title')} />
         </div>
         <Switches memory={now.memory} flip />
       </div>
@@ -117,7 +127,7 @@ export function End({ now }: { now: Now }) {
   return (
     <main className="screen end">
       <div className="slab sheet">
-        <div className="end-picture">{draw ? <Art name="shake" /> : <><Picture of={{ game: v.game, kind: v.game === 'checkers' ? 'king' : 'man', side: v.seats[winner], seat: winner }} size={420} /><Coach mood={won ? 'cheer' : 'talk'} /></>}</div>
+        <div className="end-picture">{draw ? <Art name="shake" /> : <><Picture of={face(v.game, v.seats[winner], winner, true)} size={420} /><Coach mood={won ? 'cheer' : 'talk'} /></>}</div>
         <div className="end-text">
           <p className="reason">{line(v.game, r.why)}</p>
           <h2>{head}</h2>

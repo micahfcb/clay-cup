@@ -23,7 +23,7 @@ export function createTroupe(pieces: Pieces, kits: Colors[], shared: Shared, fin
   kits.forEach((kit, seat) => {
     const material = clay({ kind: 'piece', relief: shared.clay, emblems: shared.emblems, emblemColor: kit.mark, rough: [1.5, 1.15] })
     for (const kind of [...pieces.kinds, '_ball']) {
-      const g = kind === '_ball' ? kneaded(kit) : pieces.model(kind, seat as Seat, kit, fine), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
+      const g = kind === '_ball' ? kneaded(kit) : pieces.model(kind, seat as Seat, kit, fine, kits), mesh = new InstancedMesh(g, material, most), self = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
       self.setUsage(DynamicDrawUsage); mesh.instanceMatrix.setUsage(DynamicDrawUsage); g.setAttribute('aSelf', self); mesh.frustumCulled = false; mesh.count = 0; root.add(mesh); sets.set(`${seat}${kind}`, { mesh, self })
     }
   })

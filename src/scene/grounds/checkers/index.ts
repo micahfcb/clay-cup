@@ -28,7 +28,8 @@ export async function open(shared: Shared): Promise<Ground> {
     cells: Array.from({ length: 64 }, (_, i) => i), full: 12,
     show: Array.from({ length: 64 }, (_, cell) => cell).filter((c) => ((c >> 3) + c) % 2 === 1 && (c < 24 || c >= 40)).map((cell) => ({ kind: 'man', seat: cell < 24 ? 1 : 0, cell })),
     at: (cell, out) => out.set((cell % 8) - 3.5, 0, (cell >> 3) - 3.5),
-    rest: (seat, n, out) => out.set(b.x + ((n % 2) - 0.5) * 0.36, COURT.floor + b.tall, b.z + (seat === 0 ? -1 : 1) * (b.long / 2 - 0.25 - (n >> 1) * 0.36)),
+    // Five rows of two, then the last two on top. The near end of the bench stays empty, because a button lies over it on tablets.
+    rest: (seat, n, out) => { const top = n >= 10, row = top ? n - 9.5 : n >> 1; return out.set(b.x + (top ? 0 : ((n % 2) - 0.5) * 0.36), COURT.floor + b.tall + (top ? 0.24 : 0), seat === 0 ? -1.55 + row * 0.34 : 1.55 - row * 0.34) },
     under: (x, z) => (Math.abs(x - b.x) < b.deep / 2 && Math.abs(z - b.z) < b.long / 2 ? COURT.floor + b.tall : Math.max(Math.abs(x), Math.abs(z)) < COURT.half ? 0 : COURT.floor),
     dispose() { for (const g of meshes) g.dispose(); baked.dispose(); floor.dispose(); things.dispose() },
   }

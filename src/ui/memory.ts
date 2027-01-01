@@ -3,30 +3,38 @@ import { CLUBS } from '../clubs.ts'
 import type { GameId, Level } from '../contract.ts'
 import type { SavedMatch } from '../match/index.ts'
 
-export type Setup = { mode: 'computer' | 'two'; level: Level; clubs: [string, string] }
+/** The first team is always a person. */
+export type Team = { club: string; person: boolean }
+export type Setup = { level: Level; teams: Team[] }
 export type Memory = {
-  settings: { music: boolean; effects: boolean; voice: boolean; flip: boolean }
+  settings: { music: boolean; effects: boolean; voice: boolean; flip: boolean; /** The usual chess shapes. */ classic: boolean }
   last: Partial<Record<GameId, Setup>>
   saved: Partial<Record<GameId, SavedMatch>>
-  /** Number of lessons that were finished. */
-  learned: Partial<Record<GameId, number>>
-  /** The game that was played last. */
+  /** The lessons that were finished, by number. */
+  learned: Partial<Record<GameId, number[]>>
+  /** The game that was opened last. */
   game: GameId | null
 }
-export const FRESH: Memory = { settings: { music: true, effects: true, voice: true, flip: false }, last: {}, saved: {}, learned: {}, game: null }
-export const SETUP: Setup = { mode: 'computer', level: 1, clubs: ['barcelona', 'realmadrid'] }
+export const FRESH: Memory = { settings: { music: true, effects: true, voice: true, flip: false, classic: false }, last: {}, saved: {}, learned: {}, game: null }
+export const SETUP: Setup = { level: 1, teams: [{ club: 'barcelona', person: true }, { club: 'realmadrid', person: false }] }
 
 const thing = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {})
-/** Takes whatever was stored and returns something that the app can use. */
+/** Takes whatever was stored, also by the first release, and returns something that the app can use. */
 export function clean(raw: unknown): Memory {
   const m = thing(raw), s = thing(m.settings), flag = (k: keyof Memory['settings']) => (typeof s[k] === 'boolean' ? s[k] : FRESH.settings[k])
-  const known = (id: unknown, or: string) => (CLUBS.some((c) => c.id === id) ? (id as string) : or)
   const last: Memory['last'] = {}, learned: Memory['learned'] = {}, saved: Memory['saved'] = {}
   for (const [k, v] of Object.entries(thing(m.last))) {
-    const c = Array.isArray(v?.clubs) ? v.clubs : []
-    last[k as GameId] = { mode: v?.mode === 'two' ? 'two' : 'computer', level: [1, 2, 3, 4].includes(v?.level) ? v.level : 1, clubs: [known(c[0], SETUP.clubs[0]), known(c[1], SETUP.clubs[1])] }
+    // The first release kept two clubs and a mode.
+    const old = Array.isArray(v?.clubs) ? v.clubs.map((club: unknown) => ({ club, person: v.mode === 'two' })) : []
+    const list: unknown[] = Array.isArray(v?.teams) ? v.teams.slice(0, 4) : old
+    while (list.length < 2) list.push(SETUP.teams[list.length])
+    const teams = list.map((t, i) => { const x = thing(t); return { club: CLUBS.some((c) => c.id === x.club) ? (x.club as string) : SETUP.teams[i % 2].club, person: i === 0 || x.person === true } })
+    last[k as GameId] = { level: [1, 2, 3, 4].includes(v?.level) ? v.level : 1, teams }
   }
-  for (const [k, v] of Object.entries(thing(m.learned))) if (Number.isInteger(v)) learned[k as GameId] = v
+  for (const [k, v] of Object.entries(thing(m.learned))) {
+    const list = Number.isInteger(v) ? Array.from({ length: Math.min(v, 30) }, (_, i) => i) : Array.isArray(v) ? v.filter((n) => Number.isInteger(n)) : []
+    if (list.length) learned[k as GameId] = [...new Set(list)]
+  }
   for (const [k, v] of Object.entries(thing(m.saved))) if (thing(v).v === 1 && Array.isArray(v.seats) && Array.isArray(v.moves)) saved[k as GameId] = v
-  return { settings: { music: flag('music'), effects: flag('effects'), voice: flag('voice'), flip: flag('flip') }, last, saved, learned, game: typeof m.game === 'string' ? (m.game as GameId) : null }
+  return { settings: { music: flag('music'), effects: flag('effects'), voice: flag('voice'), flip: flag('flip'), classic: flag('classic') }, last, saved, learned, game: typeof m.game === 'string' ? (m.game as GameId) : null }
 }

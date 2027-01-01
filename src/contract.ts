@@ -69,6 +69,8 @@ export interface Game<S = unknown, M = unknown> {
   lessons: Lesson<S, M>[]
   /** A game-specific computer player, when the shared search does not fit. */
   think?(s: S, level: Level, seed: number, until: () => boolean): M
+  /** Own pieces that the other side could win after this move, for the warning of level 1. The shared search has one for all games, and this one goes first. */
+  danger?(s: S, m: M): Cell[]
 }
 
 /* ---------- The match: one object that the screens, the picture and the sound listen to ---------- */
@@ -89,6 +91,10 @@ export type MatchView = {
   warning: { cells: Cell[] } | null
   /** Two people: who still has to agree to take a move back. */
   undoAsk: Seat | null
+  /** The piece went its way, and now it can become one of these kinds (promotion). Answer with `pick`. */
+  choose: { kinds: string[] } | null
+  /** An urgent rule while a person has to move: 'check' (the king and its attackers) or 'mustJump' (the pieces that must capture). */
+  alert: { rule: string; cells: Cell[] } | null
   canUndo: boolean
   lesson: { index: number; count: number; task: number; tasks: number; say: string; state: 'show' | 'try' | 'again' | 'done' } | null
   result: Result | null; /** What the end screen offers. */ offer: 'up' | 'down' | null
@@ -106,6 +112,8 @@ export interface Match {
   /** Dragging. `drop` with null puts the piece back. */
   grab(cell: Cell): boolean
   drop(cell: Cell | null): void
+  /** Answers `view.choose`. */
+  pick(kind: string): void
   undo(): void; agreeUndo(yes: boolean): void; hint(): void; help(on: boolean): void
   keepMove(): void; openCurtain(): void; nextLesson(): void; repeatLesson(): void
   again(level?: Level): void; stop(): void
@@ -126,7 +134,7 @@ export interface Stage {
   picture(subject: Subject, size: number): Promise<string>
   /** Called with each contact and event that should sound, at the moment it is seen. */
   onSound: ((cue: Cue) => void) | null
-  settings: { reducedMotion: boolean; quality: 'auto' | 'low' | 'middle' | 'high'; flip: boolean }
+  settings: { reducedMotion: boolean; quality: 'auto' | 'low' | 'middle' | 'high'; flip: boolean; /** The usual chess pieces instead of the players. */ classic?: boolean }
   stats(): { fps: number; calls: number; triangles: number; quality: string }
   dispose(): void
 }

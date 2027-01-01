@@ -1,5 +1,5 @@
 /** Small made things that every screen uses: slabs, keys, signs, pictures of pieces. */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { club } from '../clubs.ts'
 import type { Cue, Level, Subject } from '../contract.ts'
 import { director } from './director.ts'
@@ -10,20 +10,28 @@ export function Sign({ name }: { name: SignName }) {
   const i = SIGN_ORDER.indexOf(name)
   return <span className="sign" aria-hidden="true" style={{ backgroundPosition: `${((i % SIGN_COLS) / (SIGN_COLS - 1)) * 100}% ${(Math.floor(i / SIGN_COLS) / (ROWS - 1)) * 100}%` }} />
 }
+/** A button that has just appeared, or has just changed its meaning, ignores the rest of a double tap. */
+function useCalm(label: string) {
+  const since = useRef({ label: '', at: 0 })
+  useEffect(() => { since.current = { label, at: performance.now() } }, [label])
+  return () => performance.now() - since.current.at > 220
+}
 type Press = { onPress: () => void; label: string; cue?: Cue['cue']; disabled?: boolean; className?: string; autoFocus?: boolean }
 /** A square key of clay with a brass sign. */
 export function Key({ sign, label, onPress, cue = 'press', disabled, on, off, main, className = '', autoFocus }: Press & { sign: SignName; on?: boolean; off?: boolean; main?: boolean }) {
+  const calm = useCalm(label)
   return (
     <button type="button" className={`key ${on ? 'is-on' : ''} ${off ? 'is-off' : ''} ${main ? 'is-main' : ''} ${className}`} aria-label={label} title={label} aria-pressed={on === undefined ? undefined : on}
-      disabled={disabled} autoFocus={autoFocus} onClick={() => { director.cue(cue); onPress() }}>
+      disabled={disabled} autoFocus={autoFocus} onClick={() => { if (!calm()) return; director.cue(cue); onPress() }}>
       <Sign name={sign} />{off && <Sign name="slash" />}
     </button>
   )
 }
 /** A wide slab with a word. `main` is the one warm button of a screen. */
 export function Bar({ sign, children, label, onPress, cue = 'press', disabled, main, className = '', autoFocus }: Press & { sign?: SignName; children?: ReactNode; main?: boolean }) {
+  const calm = useCalm(label)
   return (
-    <button type="button" className={`bar ${main ? 'is-main' : ''} ${className}`} aria-label={label} disabled={disabled} autoFocus={autoFocus} onClick={() => { director.cue(cue); onPress() }}>
+    <button type="button" className={`bar ${main ? 'is-main' : ''} ${className}`} aria-label={label} disabled={disabled} autoFocus={autoFocus} onClick={() => { if (!calm()) return; director.cue(cue); onPress() }}>
       {sign && <Sign name={sign} />}{children ?? <span className="word">{label}</span>}
     </button>
   )
@@ -31,10 +39,12 @@ export function Bar({ sign, children, label, onPress, cue = 'press', disabled, m
 const art = (name: string) => `./ui/${name}.webp`
 export const Art = ({ name, className = '' }: { name: string; className?: string }) => <img className={`art ${className}`} src={art(name)} alt="" draggable={false} />
 
+/** Opens a dialog, and puts the keyboard on what is chosen there. */
+export const open = (d: HTMLDialogElement | null) => { if (d && !d.open) { d.showModal(); (d.querySelector<HTMLElement>('[aria-checked=true]') ?? d.querySelector<HTMLElement>('.is-main'))?.focus() } }
 const made = new Map<string, Promise<string>>()
 /** A render of the real model. Until it is there, a plain lump keeps the place. */
 export function Picture({ of, size, className = '', style }: { of: Subject; size: number; className?: string; style?: CSSProperties }) {
-  const key = JSON.stringify([of, size]), [src, setSrc] = useState<{ key: string; url: string } | null>(null), ready = director.now.stageReady
+  const key = JSON.stringify([of, size, director.now.memory.settings.classic]), [src, setSrc] = useState<{ key: string; url: string } | null>(null), ready = director.now.stageReady
   useEffect(() => {
     let here = true
     const stage = director.stage

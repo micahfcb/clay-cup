@@ -238,6 +238,8 @@ export const dominoes: Game<DominoState, DominoMove> & Hooks<DominoState, Domino
   lessons,
   think,
   worth: () => 0,
+  /** What others could play next is only a guess, so there is nothing to warn about. */
+  danger: () => [],
   why(s, m) {
     if (m.do !== 'play') return m.do === 'draw' ? 'mustDraw' : 'mustPass'
     const t = tileOf(s, m.id), next = apply(s, m)

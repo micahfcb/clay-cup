@@ -22,14 +22,16 @@
 ## A new ground
 
 1. Make `grounds/<game>/index.ts` with two exports, `open` and `pieces`. The types are `OpenGround` and `Pieces` in `ground.ts`.
-2. Add one line to `GROUNDS` in `ground.ts`. The import must stay dynamic, so that the ground loads only when it is picked.
-3. Shared numbers, such as sun direction and floor height, go in `layout.ts`, so that the script in `art/` reads the same ones.
+2. A game with a second set of pieces also exports `classic(): Promise<Pieces>`. `stage.settings.classic` picks it for the next `open` and the next pictures.
+3. Add one line to `GROUNDS` in `ground.ts`. The import must stay dynamic, so that the ground loads only when it is picked.
+4. Shared numbers, such as sun direction and floor height, go in `layout.ts`, so that the script in `art/` reads the same ones.
 
 **`pieces: Pieces`** can be made and judged without the ground.
 
 - `kinds`: the names the rules use in `Piece.kind`.
-- `model(kind, seat, kit, fine)`: a closed model with its base at y 0, as `geometry(mesh, true)`. `fine` is 1, 0.8 or 0.6. Lower it in the number of sides, never in the outline. `kit` has the colours as linear light: `a`, `b`, `trim`, `mark` (readable on `a`), `band`, `sign`, `pattern`, `emblem`.
-- `body(kind)`: radius and height for shade and touch.
+- `model(kind, seat, kit, fine, kits)`: `kits` has the colours of all seats, for pieces that wear both.
+  It gives a closed model with its base at y 0, as `geometry(mesh, true)`. `fine` is 1, 0.8 or 0.6. Lower it in the number of sides, never in the outline. `kit` has the colours as linear light: `a`, `b`, `trim`, `mark` (readable on `a`), `band`, `sign`, `pattern`, `emblem`.
+- `body(kind)`: radius and height for shade and touch. `shade` is a smaller radius for the shade of a ball, `box` gives a long tile a shade with corners. `weight` makes a light piece land softly (a ball: 0.3). Figures taller than 0.6 are also found by a tap on their head.
 - `careless`: small random turns in radians. 0 for figures.
 - `facing: true`: pieces look toward the other side. Model them so that they look toward positive z.
 - Emblem on a piece: `em` of a mesh point is `emblemAt(kit.emblem, u, v)`, and `[0, 0]` elsewhere. Keep the two in separate `part`s of a `skin`, with `seams: true`.
@@ -44,6 +46,35 @@
 - `rest(seat, n, out)`: place of the n-th captured clay ball. `full`: pieces per seat at the start.
 - `show`: start position for the picture in the menu. `under(x, z)`: height of the floor.
 - `dispose()`: frees all of it. `shared` belongs to the stage.
+
+## Only for games that need it
+
+All of these are optional members of `Ground`. A plain board of squares leaves them out.
+
+| Member | Use |
+| --- | --- |
+| `pose(piece, all, out)` | Stands a piece itself: heaps, hands, chains, two runners on one cell. Replaces `at` + `stack`, the yaw and the size. It is asked for every piece after each beat, and pieces whose pose changed move over quietly. `stack` is the number of pieces in the cell before this one arrived. Set `out.still` for things that stay near the viewer on a turned board |
+| `dress(kits, flip)` | Towels, flags and lanes wear the colours. Called after opening, for new sides, for a turned board and for the menu picture |
+| `touch(p, cells)` | Finds the cell for a touch, for lanes and wide pits. `p` is on the board before turning. `cells` are the legal ones, or all in help |
+| `pace` | `{ jump: { long, next, high } }`: seconds in the air, seconds until the next beat, height. Beats may overlap |
+| `tally(counts)` | Pieces that rest on each cell, after every start and landing |
+| `owner(piece)` | Seat whose colours a piece without a seat wears |
+| `spot(cell)` | Half size of the mark of this cell |
+| `sows` | Help shows one piece for each stop, and not one piece along the way |
+| `standing: { z, up }` | An upright board. Marks, touch, hand and arrows work on its front. It is never turned |
+| `outline` | Corners for the menu picture. With it the picture uses the camera of `frame` |
+| `focus` | Where the lens is sharp: x, z, near, far |
+| `step(time, calm)` | Life in the scenery. Returns how often to draw: `'fast'`, `'slow'` or `null` |
+
+`look.uPass` in `shade.ts` is a light that passes over everything: place, 1 / distance along x and z, strength. `setLight` turns it off, so set it in `step`.
+
+## What the steps look like
+
+- `add`, then `move` of the same piece: it grows where it was added. `add` alone falls from above.
+- `move` with `drop`: falls when the start is higher, and flies in an arc when it is not. On an upright board it bounces once.
+- `capture` with `by`: squashed to a ball that rolls to `rest`. Followed by `add` of the same id, the ball rolls there and the piece grows out of it. Without `by`: cleared away after a round, without a squash.
+- `become` with another `seat`, or from or to the kind `back`: turned over around z of the model, with the cue `flip`. With a `move` in the same beat: the kind changes as it leaves. Everything else is a crowning.
+- `dice`: throws the piece whose kind starts with `dice`. It lands as `dice<value>`.
 
 ## Art scripts
 

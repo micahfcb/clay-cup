@@ -31,5 +31,13 @@ test('the end: most shirts, or a draw', () => {
   assert.deepEqual(game.result(picture(['oooo....', E, E, E, E, E, E, 'xxxx....'])), { winners: [], why: 'sameShirts' })
   assert.deepEqual(game.result(picture(['oooo....', E, E, E, E, E, E, 'xxxxx...']))?.winners, [1])
 })
+test('warns when a corner is given away', () => {
+  const s = picture([E, E, '..xo....', '...x....', '...o....', E, E, E])
+  assert.ok(game.moves(s).every((m) => !game.danger!(s, m).length))
+  // On 9, in line with a shirt of seat 1, the corner is open.
+  const t = picture([E, E, '..x.....', '...o....', E, E, E, E])
+  assert.deepEqual(game.moves(t), [{ cell: 9 }])
+  assert.deepEqual(game.danger!(picture([E, E, '..x.....', '...o....', '....x...', E, E, E]), { cell: 9 }), [0])
+})
 test('lessons', () => checkLessons(game))
 test('1,000 random games', () => console.log(randomGames(game, { longest: 80 })))

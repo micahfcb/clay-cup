@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Pictures</title><body style="background:#4a403a;margin:12px;display:flex;flex-wrap:wrap;gap:8px"><canvas id="c" style="width:2px;height:2px"></canvas>
+<script type="module">
+import { createStage } from '/src/scene/index.ts'
+const stage = createStage(document.querySelector('canvas')), q = new URLSearchParams(location.search), game = q.get('game') ?? 'mancala', kinds = (q.get('kinds') ?? 'stone,man').split(',')
+const add = async (s, n) => { const i = new Image(); i.src = await stage.picture(s, n); i.width = n / 2; document.body.append(i); await i.decode() }
+const side = (club, away = false) => ({ club, away })
+await add({ board: game, sides: [side('barcelona'), side('realmadrid')] }, 800); await add({ board: game, sides: [side('liverpool'), side('inter')] }, 800)
+for (const kind of kinds) for (const [c, seat, away] of [['barcelona', 0], ['realmadrid', 1], ['mancity', 0], ['juventus', 1], ['dortmund', 1], ['milan', 0], ['arsenal', 1, true], ['paris', 0]]) await add({ game, kind, side: side(c, away), seat }, 300)
+window.ready = true
+</script>

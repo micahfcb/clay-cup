@@ -27,16 +27,22 @@ const PAIRS: Pair[] = [
 const label = (w: Who): string => (typeof w === 'number' ? `level ${w}` : w)
 const LONGEST = 1000
 
-/** Sees wins, captures and threatened captures one move ahead, and picks any move in 35% of the cases. */
+const GOAL = [6, 13, -1, -1]
+const stones = (game: Game<any, any>, s: any, cells: number[]): number => game.pieces(s, null).filter((p) => cells.includes(p.cell)).length
+
+/** Sees wins, captures (in mancala: stones won) and threatened captures one move ahead, and picks any move in 35% of the cases. */
 function beginner(game: Game<any, any>, s: any, random: () => number): any {
   const moves = game.moves(s), seat = game.turn(s)
   if (random() < 0.35) return pick(moves, random)
   const known = game.guess ? game.guess(s, seat, Math.floor(random() * 1e9)) : s
   let best = -Infinity, good: any[] = []
   for (const m of moves) {
-    const over = game.result(game.apply(known, m))
-    const taken = game.steps(known, m).filter((x) => x.do === 'capture').length
-    const score = over?.winners.includes(seat) ? 1000 : taken - danger(game, known, m, seat).length
+    const next = game.apply(known, m), over = game.result(next), open = danger(game, known, m, seat)
+    // Mancala counts stones, won and at risk. The others count pieces.
+    const balance = game.id === 'mancala'
+      ? stones(game, next, [GOAL[seat]]) - stones(game, known, [GOAL[seat]]) - stones(game, next, open)
+      : game.steps(known, m).filter((x) => x.do === 'capture').length - open.length
+    const score = over?.winners.includes(seat) ? 1000 : balance
     if (score > best) { best = score; good = [] }
     if (score === best) good.push(m)
   }

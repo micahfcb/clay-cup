@@ -17,6 +17,6 @@ for (const [set, kinds] of Object.entries(sets)) {
   if (!Object.keys(kinds).length || (args.length && args[0] !== set)) continue
   // Unchanged kinds come from the last run, so that one figure can be tried quickly.
   const cache = join(tmpdir(), `clay-chess-${set}.json`), old = args.length > 1 && existsSync(cache) ? JSON.parse(readFileSync(cache, 'utf8')) : {}, out = []
-  for (const [name, make] of Object.entries(kinds)) { const fresh = args.length < 2 || args.includes(name) || !old[name], m = fresh ? await figure(name, make(), STADIUM.key) : old[name]; old[name] = m; out.push(...m.map((x) => Object.assign(Object.create({ get points() { return this.pos.length / 3 }, get triangles() { return this.idx.length / 3 } }), x))) }
+  for (const [name, make] of Object.entries(kinds)) { const fresh = args.length < 2 || args.includes(name) || !old[name], m = fresh ? await figure(name, make(), STADIUM.key, make.scale ?? 1) : old[name]; old[name] = m; out.push(...m.map((x) => Object.assign(Object.create({ get points() { return this.pos.length / 3 }, get triangles() { return this.idx.length / 3 } }), x))) }
   writeFileSync(cache, JSON.stringify(old)); save(fileURLToPath(new URL(`../../public/models/chess/${set}.bin`, import.meta.url)), out)
 }

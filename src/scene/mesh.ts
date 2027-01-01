@@ -102,7 +102,7 @@ export function tube(points: V3[], r: number | ((t: number) => number), sides: n
     ringAt(points[i], dir, R, t, 0)
     if (capped && i === n - 1) { ringAt(add(points[i], dir, R * 0.5), dir, R * 0.75, t, 0.9); ringAt(add(points[i], dir, R * 0.75), dir, R * 0.02, t, 4) }
   }
-  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) m.idx.push(rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i][k], rings[i + 1][k + 1], rings[i + 1][k])
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) m.idx.push(rings[i][k], rings[i + 1][k + 1], rings[i][k + 1], rings[i][k], rings[i + 1][k], rings[i + 1][k + 1])
   return m
 }
 /** A smooth way through points, for tubes. */

@@ -5,8 +5,7 @@
  * `done` shows the board after it.
  */
 import type { Cell, Game, GameId, Lesson, Level, Match, MatchEvent, MatchView, Piece, Player, Result, Seat, Step } from '../contract.ts'
-import { mix } from '../sim/rng.ts'
-import { best, choose, danger } from '../sim/search.ts'
+import { mix, rng } from '../sim/rng.ts'
 import { createThinker, type Thinker } from './thinker.ts'
 
 export type { Thinker } from './thinker.ts'
@@ -45,7 +44,10 @@ const realClock: Clock = {
 }
 /** Thinking time for each level, and how long an answer waits at least and at most after the last picture. */
 const THINK: Record<Level, number> = { 1: 300, 2: 400, 3: 800, 4: 1200 }
-const WAIT = 600, WAIT_MORE = 300, LATEST = 2000, HINT_TIME = 700
+const WAIT = 600, WAIT_MORE = 300, LATEST = 2000, HINT_TIME = 700, HINT_LATEST = 1500, WARN_LATEST = 800
+/** What the page itself may spend on a plain move, in ms. */
+const QUICK = 4
+const URGENT = ['check', 'mustJump']
 const isPerson = (p: Player): boolean => p === 'person'
 
 /** The pieces after some steps, as the picture shows them. */
@@ -89,11 +91,15 @@ class Play implements Match {
   private stops: Cell[] = []
   /** How many steps of the move under way were already played. */
   private played = 0
+  private alarm: { state: unknown; alert: MatchView['alert'] } | null = null
   private grabbed = false
   private busy = false
   private last: Cell[] = []
   private tip: MatchView['hint'] = null
   private warned: { cells: Cell[] } | null = null
+  /** The worker still looks whether the last move needs a warning. */
+  private checking = false
+  private found: { cells: Cell[] } | null = null
   private asking: Seat[] = []
   private helping = false
   private told: MatchView['explain'] = null
@@ -145,6 +151,7 @@ class Play implements Match {
     if (this.stopped) return
     const { game, state, lesson } = this, turn = game.turn(state)
     const ready = this.ready(), options = ready ? this.options() : []
+    const choices = ready ? this.choices() : null
     const at = this.stops.length, held = at ? this.heldPiece()?.id ?? null : null
     const to = new Map<Cell, boolean>()
     if (at) for (const m of options) {
@@ -166,7 +173,8 @@ class Play implements Match {
       pieces: this.helping && !this.busy ? game.pieces(state, this.viewer) : this.shown,
       from, to: [...to].map(([cell, capture]) => ({ cell, capture })), held,
       last: this.last, hint: this.tip, explain: this.told, warning: this.warned,
-      undoAsk: this.asking[0] ?? null, canUndo: this.canUndo(),
+      undoAsk: this.asking[0] ?? null, choose: choices && { kinds: choices.map((m) => this.kindOf(m)) }, canUndo: this.canUndo(),
+      alert: ready && !this.played ? this.urgent() : null,
       lesson: lesson && def ? { index: lesson.index, count: game.lessons.length, task: lesson.task, tasks: def.tasks.length, say: def.say, state: lesson.state } : null,
       result: this.ended, offer: this.ended && !lesson ? offerOf(this.count) : null,
     }
@@ -213,6 +221,29 @@ class Play implements Match {
     return first.slice(0, n)
   }
 
+  /** The rule that the player must not miss now. Worked out once for each position. */
+  private urgent(): MatchView['alert'] {
+    const { state } = this
+    if (this.alarm?.state !== state) {
+      const now = this.game.explain(state, null).now?.find((x) => URGENT.includes(x.rule))
+      this.alarm = { state, alert: now ? { rule: now.rule, cells: now.cells } : null }
+    }
+    return this.alarm!.alert
+  }
+
+  /** What the moving piece turns into. */
+  private kindOf(m: any): string {
+    for (const x of this.game.steps(this.state, m)) if (x.do === 'become') return x.kind
+    return ''
+  }
+
+  /** Several moves share the whole path, and only the new kind of the piece tells them apart. */
+  private choices(moves = this.stops.length ? this.options() : []): any[] | null {
+    if (moves.length < 2 || moves.some((m) => this.game.path(this.state, m).length !== this.stops.length)) return null
+    const kinds = moves.map((m) => this.kindOf(m))
+    return kinds.every(Boolean) && new Set(kinds).size === kinds.length ? moves : null
+  }
+
   private heldPiece(): Piece | undefined {
     const seat = this.game.turn(this.state)
     return this.game.pieces(this.state, this.viewer).filter((p) => p.cell === this.stops[0] && (p.seat === seat || p.seat === null)).pop()
@@ -236,7 +267,7 @@ class Play implements Match {
     this.forget()
   }
 
-  private forget(): void { this.question++; this.asked = false; this.answer = undefined; this.since = null }
+  private forget(): void { this.question++; this.asked = false; this.answer = undefined; this.since = null; this.checking = false; this.found = null }
 
   private picture(steps: Step[], then: () => void): void {
     this.busy = true
@@ -312,7 +343,7 @@ class Play implements Match {
   /** Brings the match forward from a resting position: end, curtain, turn of a person or of the computer. */
   private proceed(): void {
     if (this.stopped || this.busy) return
-    if (this.helping || this.ended || this.warned || this.inTask()) return this.show()
+    if (this.helping || this.ended || this.warned || this.checking || this.inTask()) return this.show()
     const over = this.game.result(this.state)
     if (over) return this.finish(over)
     const { state } = this, turn = this.game.turn(state), person = isPerson(this.player(turn))
@@ -343,7 +374,6 @@ class Play implements Match {
     const before = this.state, seat = this.game.turn(before)
     const steps = this.game.steps(before, m).slice(this.played)
     const next = this.game.apply(before, m), over = this.game.result(next)
-    const warning = over ? null : this.warning(before, m, seat)
     this.states.push(next); this.moves.push(m)
     this.dropSelection()
     this.tip = null; this.asking = []
@@ -355,24 +385,36 @@ class Play implements Match {
     if (!this.inTask()) {
       this.store()
       // The computer starts while the picture still plays.
-      if (!over && !warning && !isPerson(this.player(this.game.turn(next)))) this.think()
+      if (!over && this.warns(seat)) this.check(before, m)
+      else if (!over) this.thinkAhead()
     }
     this.picture(steps, () => {
       this.shown = this.game.pieces(this.state, this.viewer)
       if (this.inTask()) return this.judge(before, m)
-      this.warned = warning
+      this.warned = this.found
+      if (this.checking) this.later(WARN_LATEST, () => { if (this.checking) { this.checking = false; this.proceed() } })
       this.proceed()
     })
   }
 
-  private warning(s: any, m: any, seat: Seat): { cells: Cell[] } | null {
-    const { game } = this
-    if (this.inTask() || !isPerson(this.player(seat)) || this.persons().length !== 1 || this.computerLevel() !== 1) return null
-    const known = game.guess ? game.guess(s, seat, this.seed) : s
-    const cells = danger(game, known, m, seat)
-    // No warning when every other move is as bad.
-    if (!cells.length || !game.moves(s).some((x) => !danger(game, known, x, seat).length)) return null
-    return { cells }
+  private thinkAhead(): void { if (!isPerson(this.player(this.game.turn(this.state)))) this.think() }
+
+  private warns(seat: Seat): boolean {
+    return isPerson(this.player(seat)) && this.persons().length === 1 && this.computerLevel() === 1
+  }
+
+  /** The worker looks at the move while its picture plays. The computer thinks only when there is nothing to warn about. */
+  private check(before: any, m: any): void {
+    this.checking = true
+    const question = ++this.question
+    const end = (cells: Cell[] | null) => {
+      if (question !== this.question || !this.checking || this.stopped) return
+      this.checking = false
+      this.found = cells && { cells }
+      if (!cells) this.thinkAhead()
+      if (!this.busy) { this.warned = this.found; this.proceed() }
+    }
+    this.thinker.warn(before, m, this.seed).then(end, () => end(null))
   }
 
   private finish(over: Result): void {
@@ -412,10 +454,19 @@ class Play implements Match {
 
   private legal(m: any): any { return m ? this.game.moves(this.state).find((x) => this.game.same(x, m)) : undefined }
 
-  /** A plain move when the thinker fails or is late. Cheap enough for the page itself. */
-  private quickMove(): any {
-    let polls = 0
-    return choose(this.game, this.state, Math.min(2, this.player(this.game.turn(this.state)) as Level) as Level, mix(this.seed, this.moves.length), () => ++polls > 20, 500)
+  /** A plain move when the thinker fails or is late: the best of those that the page can look at in a few ms. */
+  private quickMove(among?: any[]): any {
+    const { game, state } = this, seat = game.turn(state), random = rng(mix(this.seed, this.moves.length))
+    const moves = [...(among ?? game.moves(state))], known = game.guess ? game.guess(state, seat, this.seed) : state
+    const end = performance.now() + QUICK
+    let found = moves[0], best = -Infinity
+    while (moves.length && (best === -Infinity || performance.now() < end)) {
+      const [m] = moves.splice(Math.floor(random() * moves.length), 1)
+      const next = game.apply(known, m), over = game.result(next)
+      const score = over ? (over.winners.includes(seat) ? 1e6 : over.winners.length ? -1e6 : 0) : game.value(next, seat)
+      if (score > best) { best = score; found = m }
+    }
+    return found
   }
 
   private deliver(): void {
@@ -433,7 +484,7 @@ class Play implements Match {
     if (this.stopped) return
     if (this.helping) { this.told = this.game.explain(this.state, cell); return this.show() }
     if (this.inTask() && this.lesson!.state === 'show') return this.openTask('try')
-    if (!this.ready()) return
+    if (!this.ready() || this.choices()) return
     const grabbed = this.grabbed
     this.grabbed = false
     const here = this.stops[this.stops.length - 1]
@@ -452,7 +503,7 @@ class Play implements Match {
   }
 
   grab(cell: Cell): boolean {
-    if (!this.ready()) return false
+    if (!this.ready() || this.choices()) return false
     if (this.played) {
       if (cell !== this.stops[this.stops.length - 1]) return false
       const held = this.heldPiece()
@@ -476,7 +527,7 @@ class Play implements Match {
   }
 
   drop(cell: Cell | null): void {
-    if (this.stopped || !this.stops.length || !this.ready()) return
+    if (this.stopped || !this.stops.length || !this.ready() || this.choices()) return
     this.grabbed = false
     if (cell !== null && cell !== this.stops[this.stops.length - 1]) {
       if (this.advance(cell)) return
@@ -520,8 +571,9 @@ class Play implements Match {
   /** Finishes the move when one way is left. Otherwise it plays what is already certain. */
   private follow(moves: any[]): void {
     const { game, state, stops } = this
-    if (moves.length === 1 || moves.every((m) => game.path(state, m).length === stops.length)) return this.commit(moves[0])
-    this.tip = null
+    if (moves.length === 1 || (!this.choices(moves) && moves.every((m) => game.path(state, m).length === stops.length))) return this.commit(moves[0])
+    // The hand stays as long as the player follows it.
+    if (this.tip && !stops.every((c, i) => this.tip!.path[i] === c)) this.tip = null
     const certain = this.shared(moves), now = certain.slice(this.played)
     if (!now.length) return this.show()
     this.played = certain.length
@@ -529,6 +581,11 @@ class Play implements Match {
       this.shown = this.playedPieces()
       this.show()
     })
+  }
+
+  pick(kind: string): void {
+    const move = this.ready() ? this.choices()?.find((m) => this.kindOf(m) === kind) : undefined
+    if (move) this.commit(move)
   }
 
   private dropSelection(): void { this.stops = []; this.played = 0; this.grabbed = false }
@@ -553,7 +610,8 @@ class Play implements Match {
   }
 
   private canUndo(): boolean {
-    if (this.stopped || this.helping || this.inTask() || this.asking.length || (this.lesson && this.ended)) return false
+    if (this.inTask() && !this.stopped && !this.helping) return this.played > 0
+    if (this.stopped || this.helping || this.asking.length || (this.lesson && this.ended)) return false
     return this.played > 0 || (this.undoTo() >= 0 && (this.persons().length < 2 || !this.busy))
   }
 
@@ -596,21 +654,31 @@ class Play implements Match {
   /* ---------- Hint, help, warning, curtain ---------- */
 
   hint(): void {
-    if (!this.ready()) return
-    const { state, round, played } = this, { game } = this
+    if (!this.ready() || this.choices()) return
+    const { state, round, played, game } = this
+    let among = this.stops.length ? this.options() : undefined
     if (this.inTask()) {
-      const t = this.task!, show = t.show ?? game.moves(state).find((m) => !t.good || t.good(state, m))
-      if (show) this.tip = { path: game.path(state, show), why: best(game, state, 1, undefined, 1, [show]).why }
-      return this.show()
+      // In a lesson the way is known, and only the reason is open.
+      const t = this.task!, right = (m: any) => !t.good || t.good(state, m), legal = among ?? game.moves(state)
+      const find = (list: any[]) => list.find((m) => t.show && game.same(m, t.show)) ?? list.find(right)
+      const way = find(legal) ?? (this.played ? undefined : find(game.moves(state)))
+      if (!way) return
+      among = [way]
     }
-    const among = this.stops.length ? this.options() : undefined
+    let open = true
     const give = (m: any, why: string) => {
-      if (round !== this.round || state !== this.state || played !== this.played || !this.ready()) return
+      if (!open || round !== this.round || state !== this.state || played !== this.played || !this.ready()) return
+      open = false
       this.tip = { path: game.path(state, m), why }
       this.show()
     }
-    const plain = () => { const b = best(game, state, this.seed, undefined, 500, among); give(b.move, b.why) }
-    this.thinker.hint(state, this.seed, HINT_TIME, among).then((h) => (this.state === state && this.legal(h.move) ? give(h.move, h.why) : plain()), plain)
+    const plain = () => { if (open && round === this.round && state === this.state) give(this.quickMove(among), 'good') }
+    this.later(HINT_LATEST, plain)
+    this.thinker.hint(state, this.seed, HINT_TIME, among).then((h) => {
+      const m = state === this.state ? this.legal(h.move) : undefined
+      if (m) give(m, h.why)
+      else plain()
+    }, plain)
   }
 
   help(on: boolean): void {
@@ -675,8 +743,8 @@ class Play implements Match {
       return
     }
     // After two misses, the hand shows the way.
-    if (state === 'again' && lesson.misses >= 2) return this.hint()
     this.show()
+    if (state === 'again' && lesson.misses >= 2) this.hint()
   }
 
   /** After a move in a task: right goes on, wrong starts the task again. */

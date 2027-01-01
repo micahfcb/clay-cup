@@ -43,5 +43,11 @@ test('no stone is lost, and one beat per sown stone', () => {
   assert.equal(play(mancala.pieces(s, null), steps).length, 48)
   assert.deepEqual(steps.map((x) => x.beat), [0, 1, 2, 3])
 })
+test('warns about a pit that can be taken next', () => {
+  // The single stone in pit 7 reaches the empty pit 8, across from pit 4.
+  const s = position([1, 0, 0, 0, 3, 0, 0, 1, 0, 0, 0, 4, 0, 0])
+  assert.deepEqual(mancala.danger!(s, { pit: 0 }), [4])
+  assert.deepEqual(mancala.danger!(s, { pit: 4 }), [])
+})
 test('lessons', () => checkLessons(mancala))
 test('1,000 random games', () => console.log(randomGames(mancala, { longest: 300 })))

@@ -280,16 +280,30 @@ function threat<S, M>(game: Playable<S, M>, s: S, m: M, seat: Seat): { cells: Ce
 
 /** Own pieces that the other side could win after this move, net of a fair exchange. Also where it could win at once. */
 export function danger<S, M>(game: Game<S, M>, s: S, m: M, seat: Seat): Cell[] {
-  return threat(game, s, m, seat).cells
+  return hazard(game, s, m, seat).cells
+}
+
+/** The danger of its own game goes first. It knows only the side to move. */
+function hazard<S, M>(game: Playable<S, M>, s: S, m: M, seat: Seat): { cells: Cell[]; loses: boolean } {
+  return game.danger && seat === game.turn(s) ? { cells: game.danger(s, m), loses: false } : threat(game, s, m, seat)
+}
+
+/** What level 1 warns about after this move. Null when nothing is open, or when every other move is as bad. */
+export function warning<S, M>(game: Game<S, M>, s: S, m: M, seed: number): Cell[] | null {
+  const seat = game.turn(s), known = game.guess ? game.guess(s, seat, seed) : s
+  const cells = danger(game, known, m, seat)
+  return cells.length && game.moves(s).some((x) => !danger(game, known, x, seat).length) ? cells : null
 }
 
 /** One good move for a hint, and its reason: 'wins', 'twoJumps', 'takes', 'crown', 'blocks', 'safe' or 'good'. */
 export function best<S, M>(game: Game<S, M>, s: S, seed = 1, until: Until = () => false, nodes = 60_000, among?: M[]): { move: M; why: string } {
   const moves = among?.length ? among : game.moves(s)
+  const thought = game.think && moves.length > 1 ? choose(game, s, 4, seed, until) : undefined
+  // A move has begun and the thinker wants another one: then the shared search decides between the ways on.
   const move = moves.length === 1 ? moves[0]
-    : game.think && !among ? choose(game, s, 4, seed, until)
-    : deepest(game as Playable<S, M>, s, moves, seed, until, nodes, 12)
-  return { move, why: reason(game, s, move) }
+    : thought && moves.find((m) => game.same(m, thought)) || deepest(game as Playable<S, M>, s, moves, seed, until, nodes, 12)
+  // The reason must not give away what is hidden.
+  return { move, why: reason(game, game.guess ? game.guess(s, game.turn(s), seed) : s, move) }
 }
 
 function reason<S, M>(game: Playable<S, M>, s: S, move: M): string {
@@ -300,8 +314,8 @@ function reason<S, M>(game: Playable<S, M>, s: S, move: M): string {
   const taken = takes(game, s, move).length
   if (taken) return taken > 1 ? 'twoJumps' : 'takes'
   if (game.steps(s, move).some((x) => x.do === 'become' && x.seat === undefined)) return 'crown'
-  if (threat(game, s, move, seat).cells.length) return 'good'
-  const others = game.moves(s).filter((m) => !game.same(m, move)).slice(0, 12).map((m) => threat(game, s, m, seat))
+  if (hazard(game, s, move, seat).cells.length) return 'good'
+  const others = game.moves(s).filter((m) => !game.same(m, move)).slice(0, 12).map((m) => hazard(game, s, m, seat))
   if (others.some((x) => x.loses)) return 'blocks'
   return others.filter((x) => x.cells.length).length * 2 >= Math.max(1, others.length) ? 'safe' : 'good'
 }

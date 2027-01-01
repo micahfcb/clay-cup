@@ -189,6 +189,11 @@ export const tictactoe: Game<TicState, TicMove> & Hooks<TicState, TicMove> = {
   think,
   // Clearing the board is not a capture.
   worth: () => 0,
+  /** Places where the other side could then win the round. */
+  danger(s, m) {
+    const { placed, line, full } = put(s, m.cell)
+    return line.length || full ? [] : wins(marks(placed), 1 - s.turn)
+  },
   why(s, m) {
     const marked = marks(s)
     if (wins(marked, s.turn).includes(m.cell)) return 'wins'

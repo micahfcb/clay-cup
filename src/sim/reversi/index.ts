@@ -159,5 +159,10 @@ export const reversi: Game<ReversiState, ReversiMove> & Hooks<ReversiState, Reve
   tune: { random: 0.65, noise: 340, miss: 0.85, blur: 420, spread: 300 },
   key: (s) => s.turn + String.fromCharCode(...Array.from({ length: 8 }, (_, r) => s.board.slice(r * 8, r * 8 + 8).reduce((k, o) => k * 3 + o + 1, 0))),
   loud: (_, m) => CORNERS.includes(m.cell),
-  why: (s, m) => (CORNERS.includes(m.cell) ? 'corner' : turns(s.board, m.cell, s.turn).length > 3 ? 'many' : 'good'),
+  /** Corners that the other side could take next. */
+  danger(s, m) {
+    const next = apply(s, m)
+    return CORNERS.filter((c) => legal(next.board, c, next.turn))
+  },
+  why: (s, m) => (m.cell === PASS ? 'mustPass' : CORNERS.includes(m.cell) ? 'corner' : turns(s.board, m.cell, s.turn).length > 3 ? 'many' : 'good'),
 }

@@ -77,7 +77,7 @@ for (const [place, piece] of Object.entries(PLACES) as [string, Piece][]) {
     assert.ok(all.some((n) => n.late) && all.some((n) => !n.late))
   })
 }
-test('a place without its own piece plays the one of the menu', () => assert.equal(pieceOf('ludo'), pieceOf('menu')))
+test('a place without its own piece plays the one of the menu', () => assert.equal(pieceOf('nowhere' as never), pieceOf('menu')))
 test('an unknown chord is an error, not a wrong note', () => { assert.throws(() => chord('4maj', 60)); assert.throws(() => chord('8', 60)) })
 
 test('after a stall the music goes on at the right place of the grid', () => {

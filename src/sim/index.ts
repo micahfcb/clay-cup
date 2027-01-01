@@ -10,6 +10,8 @@ const load: Partial<Record<GameId, () => Promise<Any>>> = {
   tictactoe: () => import('./tictactoe/index.ts').then((m) => m.tictactoe),
   reversi: () => import('./reversi/index.ts').then((m) => m.reversi),
   morris: () => import('./morris/index.ts').then((m) => m.morris),
+  dominoes: () => import('./dominoes/index.ts').then((m) => m.dominoes),
+  ludo: () => import('./ludo/index.ts').then((m) => m.ludo),
 }
 
 export async function loadGame(id: GameId): Promise<Any> {

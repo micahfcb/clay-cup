@@ -1,0 +1,1 @@
+function e(e){let t=e>>>0;return()=>{t=t+0x6d2b79f5>>>0;let e=Math.imul(t^t>>>15,t|1);return(((e^=e+Math.imul(e^e>>>7,e|61))^e>>>14)>>>0)/4294967296}}function t(...e){let t=0x811c9dc5;for(let n of e)t=Math.imul(t^(n|0),16777619),t^=t>>>13,t=Math.imul(t,0x5bd1e995),t^=t>>>15;return t>>>0}var n=(e,t)=>e[Math.floor(t()*e.length)];export{n,e as r,t};

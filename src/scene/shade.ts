@@ -31,19 +31,22 @@ export const look = {
   uPixel: { value: new Vector2(1 / 1280, 1 / 800) },
   uLightMap: { value: null as Texture | null }, uField: { value: new Vector4(-9.5, -7, 19, 13.5) },
   uFlyer: { value: Array.from({ length: FLYERS }, () => new Vector4(0, -50, 0, 0)) },
+  /** A light that passes, such as the windows of a bus: place, 1 / distance along x and z, strength. 0 is off. */
+  uPass: { value: new Vector4() },
   /** Middle of interest on the floor and the distance where the lens starts to lose sharpness. */
   uFocus: { value: new Vector4(0, 0, 5, 12) },
 }
 export function setLight(l: Light) {
   look.uKey.value.set(...l.key).normalize()
   for (const [to, from] of [['uKeyColor', l.keyColor], ['uSky', l.sky], ['uBounce', l.bounce], ['uFront', l.front], ['uRim', l.rim], ['uHaze', l.haze], ['uShadeTint', l.shadeTint], ['uLightTint', l.lightTint]] as const) look[to].value.setRGB(...from)
-  look.uGrade.value.set(...l.grade)
+  look.uGrade.value.set(...l.grade); look.uPass.value.set(0, 0, 0, 0)
 }
 
 export const SHADE = /* glsl */ `
-uniform float uTime; uniform vec3 uKey, uKeyColor, uSky, uBounce, uFront, uRim, uHaze, uShadeTint, uLightTint; uniform vec4 uGrade, uField, uFocus; uniform vec2 uPixel;
+uniform float uTime; uniform vec3 uKey, uKeyColor, uSky, uBounce, uFront, uRim, uHaze, uShadeTint, uLightTint; uniform vec4 uGrade, uField, uFocus, uPass; uniform vec2 uPixel;
 /** Where the sun ray through a place meets the board, as a place in the baked light. */
 vec2 fieldAt(vec3 p) { vec2 q = p.xz - uKey.xz / uKey.y * p.y; return (q - uField.xy) / uField.zw; }
+float passing(vec3 p) { if (uPass.w <= 0.) return 1.; return 1. - uPass.w * smoothstep(.62, .8, abs(fract((p.x - uKey.x / uKey.y * p.y) * uPass.y + p.z * uPass.z + uPass.x) - .5) * 2.); }
 vec3 filmCurve(vec3 c) {
   vec3 a = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
   float l = max(c.r, max(c.g, c.b)), t = (l * (2.51 * l + .03)) / (l * (2.43 * l + .59) + .14);
@@ -120,7 +123,7 @@ vec3 bend(vec3 n, vec2 at, vec2 d) {
 }
 void main() {
   vec3 n = normalize(vN), view = normalize(cameraPosition - vW), c = vC; if (!gl_FrontFacing) n = -n;
-  float sun = vS.y, sky = vS.x, gloss = vS.z, metal = vS.w, near = 1. - smoothstep(uFocus.z, uFocus.w, distance(vW.xz, uFocus.xy));
+  float sun = vS.y * passing(vW), sky = vS.x, gloss = vS.z, metal = vS.w, near = 1. - smoothstep(uFocus.z, uFocus.w, distance(vW.xz, uFocus.xy));
   vec3 r = texture2D(uRelief, vUv).rgb;
   // No darkening where a pixel holds a whole ridge: the relief gets calm instead of noisy.
   vec2 slope = (r.rg * 2. - 1.) * uRough.x * mix(1., .5, metal) * mix(.45, 1., near);

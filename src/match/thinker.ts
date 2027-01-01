@@ -1,5 +1,5 @@
-import type { Game, GameId, Level } from '../contract.ts'
-import { best, choose } from '../sim/search.ts'
+import type { Cell, Game, GameId, Level } from '../contract.ts'
+import { best, choose, warning } from '../sim/search.ts'
 
 /** The computer player as the match sees it. Tests put their own in its place. */
 export interface Thinker {
@@ -7,6 +7,8 @@ export interface Thinker {
   warm(): void
   move(state: unknown, level: Level, seed: number, ms: number): Promise<unknown>
   hint(state: unknown, seed: number, ms: number, among?: unknown[]): Promise<{ move: unknown; why: string }>
+  /** The cells that level 1 warns about after this move, or null. */
+  warn(state: unknown, move: unknown, seed: number): Promise<Cell[] | null>
   /** Drops all open questions. Their promises stay open for good. */
   stop(): void
 }
@@ -14,9 +16,10 @@ export interface Thinker {
 export type Ask = { id: number; game: GameId; ms: number } & (
   | { kind: 'warm' }
   | { kind: 'move'; state: unknown; level: Level; seed: number }
+  | { kind: 'warn'; state: unknown; move: unknown; seed: number }
   | { kind: 'hint'; state: unknown; seed: number; among?: unknown[] }
 )
-export type Answer = { id: number; move?: unknown; why?: string; error?: string }
+export type Answer = { id: number; move?: unknown; why?: string; cells?: Cell[] | null; error?: string }
 
 /** Thinks in a Web Worker. Without one (Node, very old browsers), it thinks in place with a small budget. */
 export function createThinker(game: Game<any, any>): Thinker {
@@ -54,6 +57,7 @@ function inWorker(game: GameId): Thinker {
     warm() { try { ready().postMessage({ id: 0, kind: 'warm', game, ms: 0 } satisfies Ask) } catch { /* the match has a move of its own */ } },
     move: (state, level, seed, ms) => ask((id) => ({ id, kind: 'move', game, state, level, seed, ms })).then((a) => a.move),
     hint: (state, seed, ms, among) => ask((id) => ({ id, kind: 'hint', game, state, seed, ms, among })).then((a) => ({ move: a.move, why: a.why ?? 'good' })),
+    warn: (state, move, seed) => ask((id) => ({ id, kind: 'warn', game, state, move, seed, ms: 0 })).then((a) => a.cells ?? null),
     stop() {
       // A search cannot be interrupted from outside, so a busy worker goes.
       if (!open.size) return
@@ -69,6 +73,7 @@ function inPlace(game: Game<any, any>): Thinker {
     warm() {},
     async move(state, level, seed, ms) { return choose(game, state, level, seed, until(ms)) },
     async hint(state, seed, ms, among) { return best(game, state, seed, until(ms), undefined, among) },
+    async warn(state, move, seed) { return warning(game, state, move, seed) },
     stop() {},
   }
 }

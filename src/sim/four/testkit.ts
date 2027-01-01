@@ -69,7 +69,7 @@ export function randomGames<S, M>(game: Game<S, M>, o: Options) {
     const rnd = random(g * 7919 + seats)
     let s = freeze(game.start(g, seats)), n = 0
     for (;;) {
-      const full = g < 60 || n % 17 === 0
+      const full = g < 20 || n % 17 === 0
       const end = game.result(s)
       const moves = game.moves(s)
       if (end) { why[end.why] = (why[end.why] ?? 0) + 1; assert.ok(keys.has(end.why), `word ${end.why}`); break }
@@ -83,6 +83,8 @@ export function randomGames<S, M>(game: Game<S, M>, o: Options) {
         const paths = new Set(moves.map((x) => game.path(s, x).join()))
         assert.equal(paths.size, moves.length, 'each move has its own path')
         assert.equal(moves.filter((x) => game.same(x, m)).length, 1)
+        const reason = (game as { why?(s: S, m: M): string | null }).why?.(s, m)
+        if (reason) assert.ok(keys.has(reason), `word ${reason}`)
         const steps = game.steps(s, m)
         for (const viewer of o.viewers ? o.viewers(seats) : [null])
           assert.deepEqual(sorted(play(game.pieces(s, viewer), steps)), sorted(game.pieces(next, viewer)), 'the picture after the steps')

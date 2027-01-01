@@ -144,6 +144,12 @@ export const mancala: Game<MancalaState, MancalaMove> & Hooks<MancalaState, Manc
   tune: { random: 0.15, noise: 45, miss: 0.2, blur: 60, spread: 70 },
   key: (s) => s.turn + s.pits.map((p) => p.length).join(),
   loud: (s, m) => { const cells = sow(s, m.pit); return cells[cells.length - 1] === GOAL[s.turn] || taken(s, m.pit, cells) >= 0 },
+  /** Own pits that the other side could take with its next move, when three stones or more are lost. */
+  danger(s, m) {
+    const { next, again } = play(s, m.pit, false)
+    if (again || over(next)) return []
+    return [...new Set(moves(next).map((x) => play(next, x.pit, false).take).filter((pit) => pit >= 0 && next.pits[pit].length >= 3))]
+  },
   why(s, m) {
     const { again, take } = play(s, m.pit, false)
     return take >= 0 ? 'takes' : again ? 'again' : 'good'

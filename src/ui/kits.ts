@@ -10,15 +10,16 @@ const lab = (hex: string): [number, number, number] => {
 /** How much of the disc each colour covers. */
 const share: Record<Kit['pattern'], number> = { plain: 0.85, stripes: 0.5, halves: 0.5, hoop: 0.65, sash: 0.75 }
 const blend = (k: Kit) => { const a = lab(k.a), b = lab(k.b), s = share[k.pattern]; return a.map((v, i) => v * s + b[i] * (1 - s)) }
-/** 0 is the same, about 0.1 is hard to tell apart on a small screen. */
-export const apart = (x: Kit, y: Kit) => { const a = blend(x), b = blend(y); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) }
+const far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** 0 is the same, about 0.1 is hard to tell apart on a small screen. The top of a piece shows the main colour, so that counts most. */
+export const apart = (x: Kit, y: Kit) => 0.7 * far(lab(x.a), lab(y.a)) + 0.3 * far(blend(x), blend(y))
 
 export function dress(clubs: string[]): Side[] {
   const sides: Side[] = []
   for (const id of clubs) {
     const near = (away: boolean) => Math.min(9, ...sides.map((s) => apart(club(id)[away ? 'away' : 'home'], club(s.club)[s.away ? 'away' : 'home'])))
     const same = sides.some((s) => s.club === id)
-    sides.push({ club: id, away: same || (near(false) < 0.17 && near(true) > near(false)) })
+    sides.push({ club: id, away: same || (near(false) < 0.18 && near(true) > near(false)) })
   }
   return sides
 }

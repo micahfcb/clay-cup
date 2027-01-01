@@ -1,6 +1,6 @@
 # Words: reversi
 
-The keys from `wins` on are reasons for a hint. `corner` is used for both.
+The keys from `wins` on are reasons for a hint. `corner` and `mustPass` are used for both.
 
 | Key | Line | Spoken |
 | --- | --- | --- |

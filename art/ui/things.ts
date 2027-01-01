@@ -124,6 +124,8 @@ export const people: Scene = {
   mats: FOLK, ground: -0.02,
   map(x, y, z, f) { person(x + 0.46, y, z, f, 0, 2, 4, false); person(x - 0.46, y, z + 0.1, f, 1, 3, 5, true) },
 }
+/** One person, for a team in a game with up to four. */
+export const one: Scene = { mats: FOLK, ground: -0.02, map(x, y, z, f) { person(x, y, z, f, 0, 2, 4, false) } }
 /** The ball of the cup: pentagons in dark clay, seams pressed in. */
 export const soccer: Scene = {
   mats: [{ color: '#e6d9bf' }, { color: '#33384c' }], ground: -0.8,
@@ -140,7 +142,7 @@ export const shake: Scene = {
   map(x, y, z, f) {
     const hand = (s: number, skin: number, sleeve: number) => {
       const X = x * s, Z = z * s
-      f.put(roll(X, y, Z, [-1.75, -0.3, 0], [-0.86, -0.06, 0], 0.3, 0.25), sleeve)
+      f.put(roll(X, y, Z, [-1.12, -0.13, 0], [-0.86, -0.06, 0], 0.27, 0.25), sleeve)
       f.put(hoop(y + 0.06 + (X + 0.86) * -0.26, X, Z, 0, -0.84, 0, 0.2, 0.085, 1), 4)
       f.put(roll(X, y, Z, [-0.8, -0.04, 0.02], [-0.42, 0.03, 0.05], 0.18, 0.2), skin)
       f.melt(egg(X, y, Z, -0.18, 0.02, 0.1, 0.34, 0.25, 0.13), skin, 0.08)

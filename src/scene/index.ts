@@ -8,7 +8,7 @@ import { loadTexture } from './assets.ts'
 import { fit } from './camera.ts'
 import { Cast, LIFT, type Puppet } from './cast.ts'
 import { clamp, easeInOut, held12 } from './clock.ts'
-import { GROUNDS, type Ground, type Shared } from './ground.ts'
+import { loadGround, type Ground, type Shared } from './ground.ts'
 import { createHelp, type Help } from './help.ts'
 import { listen } from './input.ts'
 import { colors } from './kit.ts'
@@ -25,12 +25,12 @@ type Shot = { position: Vector3; target: Vector3; angle: number }
 export function createStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' }), quality = new Quality()
   renderer.setClearColor('#2b2530', 1); renderer.info.autoReset = true
-  const scene = new Scene(), camera = new PerspectiveCamera(), shades = createShades(56), marks = createMarks(96), white = new DataTexture(new Uint8Array([255, 255, 128, 255]), 1, 1); white.needsUpdate = true; look.uLightMap.value = white
+  const scene = new Scene(), camera = new PerspectiveCamera(), shades = createShades(104), marks = createMarks(96), white = new DataTexture(new Uint8Array([255, 255, 128, 255]), 1, 1); white.needsUpdate = true; look.uLightMap.value = white
   shades.mesh.visible = marks.mesh.visible = false; scene.add(shades.mesh, marks.mesh)
   let gone = false, lost = false, width = 1, height = 1
   let ground: Ground | null = null, troupe: Troupe | null = null, cast: Cast | null = null, sides: Side[] = [], fine = 1
   let help: Help | null = null, workshop: Workshop | null = null, asked = 0, at: View = 'play', match: Match | null = null, view: MatchView | null = null, won: Cell[] = []
-  const settings = { reducedMotion: false, quality: 'auto' as Stage['settings']['quality'], flip: false }
+  const settings = { reducedMotion: false, quality: 'auto' as Stage['settings']['quality'], flip: false, /** The other set of pieces, for the next `open` and the next pictures. */ classic: false }
 
   /* ---------- Files that every place needs ---------- */
   let sharedNow: Promise<Shared> | null = null
@@ -42,7 +42,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   function aim(jump: boolean) {
     if (inMenu() && workshop) { const v = workshop.view(at as 'title' | 'shelf' | 'setup', width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = v.angle }
     else if (ground) {
-      const f = ground.frame, v = fit(camera, at === 'over' ? { ...f, pitch: f.pitch - 7, fill: Math.min(f.fill + 0.02, 0.95) } : f, width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = f.angle
+      const f = ground.frame, v = fit(camera, at === 'over' ? { ...f, pitch: f.pitch - (ground.standing ? 0 : 7), fill: f.fill - 0.03 } : f, width / height); goal.position.copy(v.position); goal.target.copy(v.target); goal.angle = f.angle
     } else return
     if (jump || settings.reducedMotion) { shot.position.copy(goal.position); shot.target.copy(goal.target); shot.angle = goal.angle; flight = 1 } else { start.position.copy(shot.position); start.target.copy(shot.target); start.angle = shot.angle; flight = 0 }
   }
@@ -57,8 +57,13 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   }
 
   /* ---------- Marks on the board ---------- */
+  /** The hint steps back while the question mark explains something. */
+  const helps = (v: MatchView): v is MatchView & { hint: { path: Cell[] } } => !!v.hint && !v.busy && !v.explain && v.mode !== 'help'
   const spot = new Vector3(); let near: Cell | null = null, touching: { cell: Cell | null; grabbed: boolean; finger: boolean; rushed: boolean } | null = null
-  function mark(kind: number, cell: Cell, power = 1, size = 1) { if (!cast || !ground) return; cast.at(cell, spot); marks.put(kind, spot.x, 0, spot.z, ground.size * size, power, cell) }
+  function mark(kind: number, cell: Cell, power = 1, size = 1) {
+    if (!cast || !ground) return; const s = ground.standing, half = (ground.spot?.(cell) ?? ground.size) * size; cast.at(cell, spot)
+    if (s) marks.put(kind, spot.x, spot.y + s.up, s.z, half, power, cell, true); else marks.put(kind, spot.x, 0, spot.z, half, power, cell)
+  }
   /** True when a mark moves by itself. */
   function paintMarks(): boolean {
     marks.clear(); let alive = false
@@ -68,7 +73,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
       else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, t.cell === near ? 1.16 : 1); alive = view.to.length > 0 }
       else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) mark(MARK.from, c, 1)
-      if (view.hint && !view.busy) { for (const c of view.hint.path) mark(MARK.hint, c); alive = true }
+      if (helps(view)) { for (const c of view.hint.path) mark(MARK.hint, c); alive = true }
+      // Check: the king and what attacks it. That a piece must jump is already shown by the glow around it.
+      if (view.alert?.rule === 'check' && !view.busy && !view.explain) { for (const c of view.alert.cells) mark(MARK.warn, c); alive = true }
       if (view.warning) { for (const c of view.warning.cells) mark(MARK.warn, c); alive = true }
       for (const c of won) { mark(MARK.win, c); alive = true }
     }
@@ -78,15 +85,25 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   /* ---------- A piece acts out its moves ---------- */
   const a = new Vector3(), b = new Vector3()
   function act(p: Puppet, time: number): boolean {
-    const e = view?.explain; if (!e || !e.moves.length || p.cell !== e.moves[0].path[0] || p.led) return false
-    const long = (m: (typeof e.moves)[number]) => (m.path.length - 1) * 0.55 + 0.9, all = e.moves.reduce((s, m) => s + long(m), 0); let t = (time - explained) % (all + 0.5)
-    for (const m of e.moves) {
+    const e = view?.explain; if (!e || p.led) return false
+    const moves = e.moves.filter((m) => m.path.length > 1), since = time - explained; if (!moves.length || p.cell !== moves[0].path[0]) return false
+    if (ground!.sows) return sow(p, moves[0].path, since)
+    // One of a pile acts for all.
+    if (cast!.on(p.cell) !== p) return false
+    const long = (m: (typeof moves)[number]) => (m.path.length - 1) * 0.55 + 0.9, all = moves.reduce((s, m) => s + long(m), 0); let t = since % (all + 0.5); p.flat = 1
+    for (const m of moves) {
       const l = long(m); if (t > l) { t -= l; continue }
-      const legs = m.path.length - 1, out = clamp(t / 0.55, 0, legs), i = Math.min(Math.floor(out), legs - 1), k = out - i, home = clamp((t - legs * 0.55 - 0.45) / 0.35), high = m.capture?.length ? 0.95 : 0.42
-      cast!.at(m.path[i], a); cast!.at(m.path[i + 1], b); p.pos.lerpVectors(a, b, easeInOut(clamp(k / 0.9))); p.pos.y = high * Math.sin(Math.PI * k); if (home > 0) { p.pos.lerpVectors(b, cast!.at(m.path[0], a), easeInOut(home)); p.pos.y = 0.3 * Math.sin(Math.PI * home) }
-      p.flat = 1; p.lean = [0.1 * Math.sin(held12(t) * 9), 0]; return true
+      const legs = m.path.length - 1, out = clamp(t / 0.55, 0, legs), i = Math.min(Math.floor(out), legs - 1), k = out - i, home = clamp((t - legs * 0.55 - 0.45) / 0.35), high = m.capture?.length ? 0.95 : 0.42, stop = (n: number, to: Vector3) => (n ? cast!.at(m.path[n], to) : to.copy(p.base))
+      stop(i, a); stop(i + 1, b); p.pos.lerpVectors(a, b, easeInOut(clamp(k / 0.9))); p.pos.y += high * Math.sin(Math.PI * k); if (home > 0) { p.pos.lerpVectors(b, p.base, easeInOut(home)); p.pos.y += 0.3 * Math.sin(Math.PI * home) }
+      p.lean = [p.tilt[0] + 0.1 * Math.sin(held12(t) * 9), p.tilt[1]]; return true
     }
-    p.pos.copy(p.base); p.flat = 1; p.lean = [0, 0]; return true
+    p.pos.copy(p.base); p.lean = [...p.tilt]; return true
+  }
+  /** All pieces of a cell leave, one for each stop, and come back together. */
+  function sow(p: Puppet, path: Cell[], since: number): boolean {
+    const heap = [...cast!.puppets.values()].filter((q) => q.cell === p.cell).sort((x, y) => y.base.y - x.base.y || y.id - x.id), n = heap.indexOf(p), last = Math.min(heap.length, path.length - 1); if (n >= last) return false
+    const t = since % (last * 0.2 + 2.4), go = clamp((t - 0.3 - n * 0.2) / 0.4), back = clamp((t - last * 0.2 - 1.6) / 0.4); cast!.at(path[n + 1], b); b.y += p.base.y - cast!.at(p.cell, a).y
+    p.pos.lerpVectors(p.base, b, easeInOut(go) * (1 - easeInOut(back))); p.pos.y += 0.9 * (Math.sin(Math.PI * go) + Math.sin(Math.PI * back)); p.flat = 1; return true
   }
   let explained = 0
 
@@ -97,7 +114,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     ticket = 0; if (gone || lost) return
     const real = last ? now - last : 16, dt = Math.min(real / 1000, 0.05); last = now
     const fresh = dirty; dirty = false; let fast = false, slow = false
-    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (help?.step(cast.time)) { if (view?.hint) fast = true; else slow = true } slow = paintMarks() || slow; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
+    if (!inMenu() && cast && ground && troupe) { cast.step(dt, act); fast = cast.moving || !!touching?.grabbed; if (help?.step(cast.time)) { if (view && helps(view)) fast = true; else slow = true } slow = paintMarks() || slow; const life = ground.step?.(cast.time, settings.reducedMotion); if (life === 'fast') fast = true; else if (life === 'slow') slow = true; look.uTime.value = settings.reducedMotion ? 0 : cast.time }
     else if (inMenu() && workshop) { const w = workshop.step(dt, settings.reducedMotion); if (w === 'fast') fast = true; else if (w === 'slow') slow = true }
     if (film(dt)) fast = true
     // Quiet marks need only 15 pictures per second.
@@ -112,7 +129,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   }
   function dress() {
     const place = inMenu() ? workshop : ground; if (!place) return
-    setLight(place.light); look.uLightMap.value = place.baked; look.uField.value.set(...place.field); const f: [number, number, number, number] = inMenu() && workshop ? workshop.focus : [0, 0, 5.4, 12]; look.uFocus.value.set(...f)
+    setLight(place.light); look.uLightMap.value = place.baked; look.uField.value.set(...place.field); const f: [number, number, number, number] = inMenu() && workshop ? workshop.focus : ground?.focus ?? [0, 0, 5.4, 12]; look.uFocus.value.set(...f)
   }
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, changed = w !== width || h !== height; width = w; height = h
@@ -121,8 +138,10 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   }
 
   /* ---------- Following the match ---------- */
+  /** Where help points at: the floor of a cell, or the middle of it on an upright board. */
+  function lifted(c: Cell) { const v = cast!.at(c), s = ground!.standing; if (s) { v.y += s.up; v.z = s.z } return v }
   const benched = () => view?.mode !== 'lesson' && !view?.lesson
-  function build(next: Side[]) { if (!ground || !sharedValue) return; troupe?.dispose(); if (troupe) scene.remove(troupe.root); sides = next.map((s) => ({ ...s })); fine = quality.fine; troupe = createTroupe(ground.pieces, sides.map(colors), sharedValue, fine, 64); scene.add(troupe.root) }
+  function build(next: Side[]) { if (!ground || !sharedValue) return; troupe?.dispose(); if (troupe) scene.remove(troupe.root); sides = next.map((s) => ({ ...s })); fine = quality.fine; const kits = sides.map(colors); troupe = createTroupe(ground.pieces, kits, sharedValue, fine, 64); scene.add(troupe.root); ground.dress?.(kits, settings.flip) }
   let sharedValue: Shared | null = null
   function show(next: MatchView, first: boolean) {
     const before = view; view = next; if (!cast || !ground) return
@@ -131,21 +150,41 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     won = next.mode === 'over' ? next.result?.cells ?? [] : []
     cast.hold(next.busy ? null : next.held); cast.worry(next.warning?.cells ?? [])
     if (next.held === null) near = null
-    if (next.explain !== before?.explain || first) { explained = cast.time; help?.arrows((next.explain?.moves ?? []).map((m) => ({ stops: m.path.map((c) => cast!.at(c)), take: !!m.capture?.length }))) }
-    help?.hand(next.hint && !next.busy ? next.hint.path.map((c) => cast!.at(c)) : null); wake()
+    if (next.explain !== before?.explain || first) { explained = cast.time; help?.arrows((next.explain?.moves ?? []).map((m) => ({ stops: m.path.map((c) => lifted(c)), take: !!m.capture?.length })), !!ground.standing) }
+    help?.hand(helps(next) ? next.hint.path.map((c) => lifted(c)) : null, !!ground.standing); wake()
   }
 
   /* ---------- Touch ---------- */
   const ray = new Raycaster(), plane = new Plane(new Vector3(0, 1, 0), 0), point = new Vector3()
-  function floorAt(x: number, y: number, high: number): Vector3 | null { ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera); plane.constant = -high; return ray.ray.intersectPlane(plane, point) }
-  function closest(p: Vector3, cells: Iterable<Cell>, most: number): Cell | null { let best: Cell | null = null, d = most; for (const c of cells) { cast!.at(c, a); const e = Math.hypot(a.x - p.x, a.z - p.z); if (e < d) { d = e; best = c } } return best }
+  function aimRay(x: number, y: number) { ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera) }
+  /** The place under the finger, at a height above the board or on the front of an upright one. */
+  function floorAt(x: number, y: number, high: number): Vector3 | null { aimRay(x, y); const s = ground!.standing; plane.normal.set(0, s ? 0 : 1, s ? 1 : 0); plane.constant = s ? -s.z : -high; return ray.ray.intersectPlane(plane, point) }
+  function closest(p: Vector3, cells: Iterable<Cell>, most: number): Cell | null { const s = ground!.standing; let best: Cell | null = null, d = most; for (const c of cells) { cast!.at(c, a); const e = s ? Math.hypot(a.x - p.x, a.y + s.up - p.y) : Math.hypot(a.x - p.x, a.z - p.z); if (e < d) { d = e; best = c } } return best }
+  /** A tall figure is found by its head and not by the cell behind it. */
+  function figureAt(x: number, y: number): Puppet | null {
+    aimRay(x, y); let best: Puppet | null = null, d = Infinity
+    for (const p of cast!.puppets.values()) { const body = ground!.pieces.body(p.kind), tall = body.height * p.size; if (tall < 0.6) continue; for (let i = 1; i <= 7; i++) { const h = p.pos.y + (tall * i) / 7, t = (h - ray.ray.origin.y) / ray.ray.direction.y; ray.ray.at(t, b); if (t < d && Math.hypot(b.x - p.pos.x, b.z - p.pos.z) < body.radius * p.size) { d = t; best = p } } }
+    return best
+  }
+  /** What a finger points at: the place, and the cell. `through`: a target behind a tall figure counts while a piece is lifted. */
+  function touched(x: number, y: number, most: number, through = false): { p: Vector3 | null; cell: Cell | null } {
+    const g = ground!, figure = figureAt(x, y)
+    if (figure && through && view!.held !== null && !targets().includes(figure.cell)) {
+      // The nearer one counts: the middle of the target, or the middle of the figure, both as they are seen on the floor.
+      const p = floorAt(x, y, 0.15), cell = p && closest(p, targets(), most)
+      if (p && cell !== null) { b.copy(figure.pos); b.y += (g.pieces.body(figure.kind).height * figure.size) / 2; b.sub(camera.position); b.multiplyScalar((0.15 - camera.position.y) / b.y).add(camera.position); cast!.at(cell, a); if (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z)) return { p, cell } }
+    }
+    if (figure) return { p: point.copy(figure.base), cell: figure.cell }
+    const p = floorAt(x, y, 0.15); if (!p) return { p, cell: null }; if (!g.touch) return { p, cell: closest(p, g.cells, most) }
+    const q = p.clone(); if (settings.flip && !g.standing) { q.x *= -1; q.z *= -1 } return { p, cell: g.touch(q, view!.mode === 'help' || view!.explain ? g.cells : [...view!.from, ...targets()]) }
+  }
   const ready = () => !!(match && view && cast && ground && !inMenu())
   const targets = () => view!.to.map((t) => t.cell)
   const unlisten = listen(canvas, {
     down(x, y, finger) {
       if (!ready()) return
-      if (cast!.line.busy || view!.busy) { cast!.rush(); wake(); const p = floorAt(x, y, 0.15); touching = { cell: null, grabbed: false, finger, rushed: true }; if (view!.lesson?.state === 'show') match!.tap(p && closest(p, ground!.cells, 0.8)); return }
-      const p = floorAt(x, y, 0.15), cell = p && closest(p, ground!.cells, 0.75)
+      if (cast!.line.busy || view!.busy) { cast!.rush(); wake(); touching = { cell: null, grabbed: false, finger, rushed: true }; if (view!.lesson?.state === 'show') match!.tap(touched(x, y, 0.8).cell); return }
+      const { cell } = touched(x, y, 0.75)
       touching = { cell, grabbed: false, finger, rushed: false }
       if (cell !== null && view!.mode !== 'help' && !view!.explain) touching.grabbed = match!.grab(cell)
       wake()
@@ -160,7 +199,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     up(x, y, far) {
       const t = touching; touching = null; if (!t || t.rushed || !ready()) return
       if (far && t.grabbed) { const p = view!.held === null ? null : cast!.puppets.get(view!.held); near = null; match!.drop(p?.drag ? closest(p.drag, targets(), 1.5) : null); wake(); return }
-      const p = floorAt(x, y, 0.15); let cell = p && closest(p, ground!.cells, 0.75)
+      const hit = touched(x, y, 0.75, true), p = hit.p; let cell = hit.cell
       // A tap beside a target still counts, unless it is clearly on another piece that can move.
       if (p && view!.held !== null && !view!.explain && view!.mode !== 'help' && !(cell !== null && (view!.from.includes(cell) || cell === cast!.puppets.get(view!.held)?.cell))) cell = closest(p, targets(), 1.1) ?? cell
       match!.tap(cell); wake()
@@ -186,11 +225,11 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const pictures = new Map<string, Promise<string>>(); let queue: Promise<unknown> = Promise.resolve()
   const stage: Stage = {
     async open(game: GameId, next: Side[], onProgress?: (part: number) => void) {
-      const load = GROUNDS[game]; if (!load) throw new Error(`There is no ground for ${game}`)
       const mine = ++asked; onProgress?.(0.05)
-      const [s, module] = await Promise.all([shared(), load()]); if (gone || mine !== asked) return; onProgress?.(0.4); sharedValue = s
+      const [s, module] = await Promise.all([shared(), loadGround(game, settings.classic)]); if (gone || mine !== asked) return; onProgress?.(0.4); sharedValue = s
       help ??= await createHelp(s); if (gone || mine !== asked) { if (gone) { help?.dispose(); help = null } return } if (!help.root.parent) scene.add(help.root)
       if (ground?.id !== game) { const g = await module.open(s); if (gone || mine !== asked) { g.dispose(); return } shut(); ground = g; scene.add(g.root) }
+      ground.pieces = module.pieces
       onProgress?.(0.8); cast = new Cast(ground, () => settings.flip, () => settings.reducedMotion); cast.sound = (cue) => stage.onSound?.(cue); build(next); won = []; view = null; help.arrows([]); help.hand(null)
       for (const t of [s.clay, s.asphalt, s.emblems, ground.baked]) renderer.initTexture(t)
       troupe!.draw([]); dress(); aim(true); film(0); warm(); dress(); if (match) show(match.view, true); wake(); onProgress?.(1)
@@ -214,9 +253,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       dress(); aim(was !== inMenu()); wake()
     },
     picture(subject: Subject, size: number) {
-      const key = `${size} ${JSON.stringify(subject)}`, old = pictures.get(key); if (old) return old
+      const classic = settings.classic, key = `${size} ${classic} ${JSON.stringify(subject)}`, old = pictures.get(key); if (old) return old
       // One after the other, with a pause for the screen in between.
-      const made = queue.then(shared).then(async (s) => { await new Promise((r) => setTimeout(r, 0)); if (gone) throw new Error('The stage is closed'); const p = await draw(renderer, s, white, subject, size); dirty = true; return p })
+      const made = queue.then(shared).then(async (s) => { await new Promise((r) => setTimeout(r, 0)); if (gone) throw new Error('The stage is closed'); const p = await draw(renderer, s, white, subject, size, classic); dirty = true; return p })
       queue = made.catch(() => pictures.delete(key)); pictures.set(key, made); return made
     },
     onSound: null, settings: settings as Stage['settings'],
@@ -228,7 +267,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   }
   // A change of a setting is seen at once.
   Object.defineProperty(stage, 'settings', { enumerable: true, get: () => live, set: (v: Stage['settings']) => Object.assign(live, v) })
-  const live = new Proxy(settings, { set(o, k, v) { if (o[k as keyof typeof o] === v) return true; Reflect.set(o, k, v); if (k === 'quality') { quality.want(v); if (ground && quality.fine !== fine && !view?.busy) build(sides); resize() } if (k === 'flip' && view) show(view, true); wake(); return true } })
+  const live = new Proxy(settings, { set(o, k, v) { if (o[k as keyof typeof o] === v) return true; Reflect.set(o, k, v); if (k === 'quality') { quality.want(v); if (ground && quality.fine !== fine && !view?.busy) build(sides); resize() } if (k === 'flip' && ground) { ground.dress?.(sides.map(colors), settings.flip); if (view) show(view, true) }; wake(); return true } })
   if (import.meta.env.DEV) Object.assign(window, { __stage: stage, __scene: { renderer, get cast() { return cast }, get view() { return view }, camera } })
   resize(); return stage
 }

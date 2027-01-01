@@ -81,5 +81,9 @@ test('the levels are in order', () => {
   show('beginner', 2)
   for (const [a, b] of [[2, 1], [3, 2], [4, 3], [4, 1]] as [Level, Level][]) { const r = show(a, b); assert.ok(r[0] > r[2]) }
 })
+test('warns when the other side could win the round next', () => {
+  const s = picture('xx.', '.o.', '..o')
+  assert.deepEqual([game.danger!(s, { cell: 5 }), game.danger!(s, { cell: 2 })], [[2], []])
+})
 test('lessons', () => checkLessons(game))
 test('1,000 random matches', () => console.log(randomGames(game, { longest: 81 })))
