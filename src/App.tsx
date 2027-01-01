@@ -12,6 +12,8 @@ export function App() {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const on = document.activeElement
       if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+        // Otherwise the same key press closes the dialog that it has just opened.
+        e.preventDefault()
         const { screen, loading, ended, view } = director.now
         if (screen === 'play' && view?.mode === 'help') director.match?.help(false)
         else if (screen === 'play' && !ended && loading === null) director.pause(true)

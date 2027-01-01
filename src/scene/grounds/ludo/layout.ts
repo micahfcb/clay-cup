@@ -41,10 +41,10 @@ export function onWay(s: number): { x: number; z: number; dx: number; dz: number
 const SHIFT = 1.5
 
 export const LUDO = {
-  /** Toward the morning sun: from the back right. */
-  key: [0.62, 0.62, -0.4] as P3, field: [-11.6, -7.6, 23.2, 14.4] as [number, number, number, number],
+  /** Toward the sun: high, so that shade stays short, and from the side of the camera, so that the floor has no glare. */
+  key: [-0.5, 0.84, 0.3] as P3, field: [-11.6, -7.6, 23.2, 14.4] as [number, number, number, number],
   pitch: PITCH, half: [7.6, H * DEEP + 0.5] as P, /** Half the width of the path, and how far the grass lies below it. */ wide: 0.45, grass: -0.07,
-  /** Height of the benches, and of the mat for the dice. */ bench: 0.3, mat: 0.03, bay, W, H, BAY, step: STEP,
+  /** Height of the home of a seat above the grass, and of the mat for the dice. */ bench: 0.1, mat: 0.03, bay, W, H, BAY, step: STEP,
 }
 type P3 = [number, number, number]
 
@@ -54,10 +54,10 @@ export function lane(c: number, k: number): P { const b = onWay((c % 2) * 13 - 2
 /** Middle of a goal. The four runners stand in two rows. */
 export function goalAt(c: number): P { const [x, z] = lane(c % 2, 4); return turned(c, x + (c % 2 ? -0.12 : 0.1), z - 1.4) }
 export const GOALS: P[] = [[-0.31, 0.36], [0.31, 0.36], [-0.31, -0.36], [0.31, -0.36]]
-/** Four places of a yard. Near and far: two short benches in the bay. Left and right: two in a row beside the field. */
+/** Four places of a home. Near and far: two rows in the bay. Left and right: a row beside the field. */
 export function yard(c: number, n: number): P {
   const near = c % 2 === 0
-  return near ? turned(c, (n % 2 ? 0.49 : -0.49), (H - bay + 1.28 + (n >> 1) * 1.12) * DEEP) : turned(c, -7.4, (n - 1.5) * 0.84 * DEEP)
+  return near ? turned(c, (n % 2 ? 0.49 : -0.49), (H - bay + 1.28 + (n >> 1) * 1.12) * DEEP) : turned(c, -7.34, (n - 1.5) * 1.0 * DEEP)
 }
 export const SAFE = [0, 8, 13, 21, 26, 34, 39, 47]
 export function place(cell: number): [number, number, number] {

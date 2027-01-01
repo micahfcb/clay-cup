@@ -39,7 +39,7 @@ export class Cast {
   constructor(ground: Ground, flip: () => boolean, calm: () => boolean) { this.ground = ground; this.flip = flip; this.calm = calm }
 
   /** What lies where after everything that was asked for so far, and how each piece will rest. */
-  private now = new Map<number, Piece>(); private plan = new Map<number, Pose>()
+  private swap: { key: string; until: number } | null = null; private now = new Map<number, Piece>(); private plan = new Map<number, Pose>()
   at(cell: Cell, out = new Vector3()) { this.ground.at(cell, out); if (this.flip() && !this.ground.standing) { out.x *= -1; out.z *= -1 } return out }
   private pose(p: Piece) { return poseOf(this.ground, p, [...this.now.values()], this.flip()) }
   private seat(p: Piece): Seat { return p.seat ?? this.ground.owner?.(p) ?? 0 }
@@ -61,18 +61,21 @@ export class Cast {
 
   /** Puts everything where the rules say. `quick`: without travel, for a new match or a turned board. */
   sync(pieces: Piece[], quick: boolean, bench: boolean) {
+    // Another position, such as the next task of a lesson: the old pieces leave before the new ones come.
+    const key = JSON.stringify(pieces), swap = !quick && this.puppets.size > 0 && pieces.length > 0 && !pieces.some((p) => this.puppets.has(p.id)); if (!quick && this.swap && this.swap.key === key && this.time < this.swap.until) return
+    this.swap = swap ? { key, until: this.time + 0.5 } : null
     if (quick) { this.party = null; this.crumbs = [] }
     this.line.clear(); this.now = new Map(pieces.map((p) => [p.id, p])); this.plan.clear()
     const left = new Set(this.puppets.keys()); let loud = true
     for (const p of pieces) {
       left.delete(p.id); const old = this.puppets.get(p.id)
-      if (!old) { const a = this.make(p); if (!quick) this.grow(a, 0, 0.2); continue }
+      if (!old) { const a = this.make(p); if (!quick) this.grow(a, swap ? 0.26 : 0, 0.2); continue }
       const to = this.pose(p), before: Pose = { pos: old.base, yaw: old.turn, lean: old.tilt, size: old.full, still: false }, moved = !this.same(before, to), other = old.cell !== p.cell, over = !quick && turnsOver(old.kind, p.kind); this.plan.set(p.id, to)
       old.led = false; old.shown = true; old.glow = 0; if (!over) old.kind = p.kind; old.seat = this.seat(p); old.cell = p.cell; old.flat = 1; old.size = old.full; old.lean = [...old.tilt]; this.settle(old, to)
       if (quick) { old.pos.copy(to.pos); old.yaw = to.yaw; old.lean = [...to.lean]; old.size = to.size } else if (moved) { this.travel(old, to, 'step', 0, 0.28, 0.34, !other || !loud); loud &&= !other }
       if (over) this.over(old, p.kind, old.seat, moved ? 0.28 : 0, 0.35)
     }
-    for (const id of left) this.puppets.delete(id)
+    for (const id of left) { const p = this.puppets.get(id)!; if (!swap) { this.puppets.delete(id); continue } const size = p.size; p.led = true; p.held = false; this.line.add(0, 0.22, { run: (k) => { p.size = Math.max(0.01, size * (1 - easeInOut(k))) }, end: () => { this.puppets.delete(id) } }) }
     this.count()
     // The bench shows what is missing from a full side.
     for (const seat of [0, 1, 2, 3] as Seat[]) {

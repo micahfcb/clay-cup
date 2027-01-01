@@ -4,8 +4,8 @@
  * viewer, to the left and then away. It gets smaller only when it would leave the table.
  */
 export const BUS = {
-  /** Toward the sun, through the window at the far side. */
-  key: [-0.46, 0.66, -0.6] as [number, number, number], field: [-7.9, -5.2, 15.8, 11.2] as [number, number, number, number], pitch: 56,
+  /** Toward the sun: high and from the side of the camera, so that no long shade and no glare lies on the table. */
+  key: [-0.5, 0.84, 0.3] as [number, number, number], field: [-7.9, -5.2, 15.8, 11.2] as [number, number, number, number], pitch: 56,
   /** Half width, far and near edge of the table, and its corners. */ wide: 6.12, far: -4.62, near: 5.5, round: 0.6,
   /** Middle and half depth of the part for the chain, and its half width. */ mid: -0.14, deep: 3.2, half: 5.62,
   /** Height of the benches at the sides, where the hands of the left and the right seat lie. */ bench: -0.12,

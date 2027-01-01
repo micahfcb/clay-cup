@@ -52,7 +52,7 @@ export function Shelf({ now }: { now: Now }) {
         ))}
       </div>
       <div className="corner top left"><Key sign="back" label="Back" cue="back" onPress={() => director.go('title')} /></div>
-      {import.meta.env.DEV && <CupKey now={now} />}
+      <CupKey now={now} />
       {more[0] && <div className="corner side left"><Key sign="back" label="Games before" className="small" onPress={() => step(-1)} /></div>}
       {more[1] && <div className="corner side right"><Key sign="next" label="More games" className="small" onPress={() => step(1)} /></div>}
     </main>

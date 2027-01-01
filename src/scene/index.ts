@@ -77,13 +77,15 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     if (view && ground && cast) {
       const quiet = !view.busy && !view.explain
       // Not after a board was cleared for the next round.
-      if (quiet && view.last.some((c) => cast!.on(c))) for (const c of view.last) mark(MARK.last, c, 1)
-      if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1]); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
+      if (quiet && view.last.some((c) => cast!.on(c))) for (const c of view.last) if (!cast.on(c)?.kind.startsWith('dice')) mark(MARK.last, c, 1)
+      if (view.explain) { for (const n of view.explain.now ?? []) for (const c of n.cells) mark(MARK.hint, c, 0.9); for (const m of view.explain.moves) { mark(MARK.see, m.path[m.path.length - 1], m.faint ? 0.45 : 1); for (const c of m.capture ?? []) mark(MARK.warn, c, 0.8) } alive = true }
       else if (!view.busy && view.held !== null) { for (const t of view.to) mark(t.capture ? MARK.take : MARK.to, t.cell, 1, unsure?.cells.includes(t.cell) ? 1 + 0.22 * Math.abs(Math.sin((unsure.until - cast.time) * 7)) : t.cell === near ? 1.16 : view.nudge ? 1 + 0.16 * Math.abs(Math.sin(cast.time * 3)) : 1); alive = view.to.length > 0 }
       else if (quiet && !view.thinking && view.mode !== 'over') for (const c of view.from) { ring(MARK.from, c, ground.glow ?? 1); if (view.nudge) lit.add(c) }
       if (helps(view)) { for (const c of view.hint.path) ring(MARK.hint, c); alive = true }
       // Check: the king and what attacks it. That a piece must jump is already shown by the glow around it.
       if (view.alert?.rule === 'check' && !view.busy && !view.explain) { for (const c of view.alert.cells) mark(MARK.warn, c); alive = true }
+      // Another turn: the goal or the die that earned it.
+      if (view.extra && !view.busy && !view.explain) { for (const c of view.extra.cells) ring(MARK.win, c); alive = true }
       if (view.warning) { for (const c of view.warning.cells) mark(MARK.warn, c); alive = true }
       for (const c of won) { mark(MARK.win, c); alive = true }
     }
@@ -94,7 +96,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const a = new Vector3(), b = new Vector3()
   function act(p: Puppet, time: number): boolean {
     const e = view?.explain; if (!e || p.led) return false
-    const moves = e.moves.filter((m) => m.path.length > 1), since = time - explained; if (!moves.length || p.cell !== moves[0].path[0]) return false
+    const moves = e.moves.filter((m) => m.path.length > 1 && !m.faint), since = time - explained; if (!moves.length || p.cell !== moves[0].path[0]) return false
     if (ground!.sows) return sow(p, moves[0].path, since)
     // One of a pile acts for all.
     if (cast!.on(p.cell) !== p) return false
@@ -158,7 +160,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     won = next.mode === 'over' ? next.result?.cells ?? [] : []
     cast.hold(next.busy ? null : next.held); cast.worry(next.warning?.cells ?? [])
     if (next.held === null) touch.rest()
-    if (next.explain !== before?.explain || first) { explained = cast.time; help?.arrows((next.explain?.moves ?? []).map((m) => ({ stops: m.path.map((c) => lifted(c)), take: !!m.capture?.length })), !!ground.standing) }
+    if (next.explain !== before?.explain || first) { explained = cast.time; const all = next.explain?.moves ?? [], /** From one pile to nearly everywhere: the marks on the places say it better. */ crowd = all.length > 4 && next.explain?.name === 'board' && all.every((m) => m.path[0] === all[0].path[0]); help?.arrows((crowd ? [] : all).map((m) => ({ stops: m.path.map((c) => lifted(c)), take: !!m.capture?.length, faint: m.faint })), !!ground.standing) }
     help?.hand(helps(next) ? next.hint.path.map((c) => lifted(c)) : null, !!ground.standing); wake()
   }
 

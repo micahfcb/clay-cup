@@ -1,24 +1,28 @@
-/** Checkers on the street court: worn clay asphalt, a wire fence in late sun, a low wall, and a bench for captured discs. */
+/** Checkers on the street court: calm clay asphalt in two middle tones, a wire fence, a low wall, and a bench for captured discs. */
 import { Group, Mesh } from 'three'
 import { asset, loadTexture } from '../../assets.ts'
 import { geometry, loadMeshes } from '../../geometry.ts'
 import type { Ground, Pieces, Shared } from '../../ground.ts'
+import { bright } from '../../kit.ts'
+import { dim, mixed } from '../../mesh.ts'
 import { disc, DISC } from '../../pieces/disc.ts'
 import { clay, type Light } from '../../shade.ts'
 import { COURT } from './layout.ts'
 
 export const light: Light = {
-  key: COURT.key, keyColor: [3.3, 2.2, 1.18], sky: [0.34, 0.5, 0.98], bounce: [0.4, 0.27, 0.22], front: [0.16, 0.17, 0.24], rim: [0.55, 0.5, 0.5], haze: [0.46, 0.5, 0.72],
-  shadeTint: [0.92, 0.97, 1.12], lightTint: [1.05, 1, 0.93], grade: [1.1, 1.08, 0.34, 0.74],
+  key: COURT.key, keyColor: [2.42, 2.08, 1.6], sky: [0.44, 0.5, 0.66], bounce: [0.34, 0.3, 0.27], front: [0.2, 0.2, 0.22], rim: [0.34, 0.32, 0.34], haze: [0.2, 0.21, 0.27],
+  shadeTint: [0.92, 0.97, 1.12], lightTint: [1.05, 1, 0.93], grade: [1.06, 1.24, 0.3, 0.68],
 }
 export const pieces: Pieces = {
   kinds: ['man', 'king'], careless: 0.16,
+  // A tone of the main colour itself, so that the top stays one field.
+  emblem: (kit) => (bright(kit.a) > 0.3 ? mixed(dim(kit.a, 0.5), kit.mark, 0.25) : mixed(dim(kit.a, 1.6), [0.5, 0.5, 0.5], 0.015)),
   body: (kind) => ({ radius: DISC.radius, height: kind === 'king' ? DISC.king : DISC.height }),
   model: (kind, seat, kit, fine) => geometry(disc(seat, kit, kind === 'king', fine), true),
 }
 export async function open(shared: Shared): Promise<Ground> {
   const [meshes, baked] = await Promise.all([loadMeshes(asset('models/court.bin')), loadTexture('textures/court.webp', { sharp: 4, down: true })])
-  const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [1.05, 0.75] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.9, 0.5] })
+  const root = new Group(), floor = clay({ kind: 'floor', relief: shared.asphalt, rough: [0.55, 0.3] }), things = clay({ kind: 'scenery', relief: shared.clay, rough: [0.9, 0.5] })
   root.add(new Mesh(meshes[0], floor), new Mesh(meshes[1], things))
   for (const m of root.children) { m.matrixAutoUpdate = false; m.frustumCulled = false }
   const b = COURT.bench

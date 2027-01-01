@@ -113,7 +113,7 @@ export function Lift({ now }: { now: Now }) {
           <span><b>{'ball' in look ? 'New ball!' : 'New dance!'}</b><span>{'ball' in look ? BALL_NAMES[look.ball] : DANCE_NAMES[look.dance]}</span></span>
         </div>
       )}
-      <div className="corner bottom right"><Bar main className="big" sign="next" label="To the shelf" onPress={() => director.go('cups', news.club)} autoFocus /></div>
+      <div className="corner bottom right"><Bar main sign="next" label="To the shelf" onPress={() => director.go('cups', news.club)} autoFocus /></div>
     </main>
   )
 }

@@ -7,7 +7,7 @@
 import type { Seat } from '../../contract.ts'
 import { emblemAt } from '../emblems.ts'
 import type { Colors } from '../kit.ts'
-import { ball, dim, linear, Mesh, mixed, tube, type Look, type V3 } from '../mesh.ts'
+import { ball, dim, linear, Mesh, tube, type Look, type V3 } from '../mesh.ts'
 
 const TAU = Math.PI * 2
 export const DISC = { radius: 0.39, height: 0.33, king: 0.5 }

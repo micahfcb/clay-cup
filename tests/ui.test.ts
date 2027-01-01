@@ -4,6 +4,9 @@ import { CLUBS } from '../src/clubs.ts'
 import { apart, contrast, dress } from '../src/ui/kits.ts'
 import { clean } from '../src/ui/memory.ts'
 import { LINES } from '../src/ui/lines.ts'
+import { score } from '../src/ui/score.ts'
+import { start } from '../src/match/cup.ts'
+import { GAMES } from '../src/games.ts'
 import { GAME_NAMES, line } from '../src/ui/words.ts'
 import { loadGame } from '../src/sim/index.ts'
 import type { GameId } from '../src/contract.ts'
@@ -42,4 +45,16 @@ test('every key of a lesson has words, and a line has at most four', async () =>
 
 test('two sides are always one light and one dark', () => {
   for (const a of CLUBS) for (const b of CLUBS) { const [x, y] = dress([a.id, b.id]).map((s) => { const c = CLUBS.find((k) => k.id === s.club)!; return s.away ? c.away : c.home }); assert.ok(contrast(x, y) > 0.21, `${a.id} and ${b.id}`) }
+})
+
+test('the plates count what the board shows', async () => {
+  const at = async (id: GameId, lesson?: object) => { const game = await loadGame(id), s = game.start(1, game.seats[0]); return { game: id, pieces: game.pieces(s, 0), seats: Array.from({ length: game.seats[0] }, () => ({})) as any, lesson } }
+  for (const id of ['checkers', 'chess', 'morris'] as GameId[]) { const v = await at(id); assert.equal(score(v, 0)!.n, 0, id); v.pieces.splice(v.pieces.findIndex((p) => p.seat === 1), 1); assert.deepEqual([score(v, 0)!.n, score(v, 1)!.n], [1, 0], id) }
+  assert.equal(score(await at('reversi'), 0)!.n, 2); assert.equal(score(await at('dominoes'), 1)!.n, 7); assert.equal(score(await at('mancala'), 0)!.n, 0); assert.equal(score(await at('ludo'), 1)!.of, 4)
+  // The match of a lesson starts with few pieces, and nobody took the others.
+  assert.equal(score(await at('chess', {}), 0), null)
+})
+test('a cup run survives the memory, and a damaged one does no harm', () => {
+  const cup = start(clean({}).cup, 'liverpool', 2, GAMES, 7), m = clean(JSON.parse(JSON.stringify({ cup, inCup: true })))
+  assert.deepEqual(m.cup, cup); assert.equal(m.inCup, true); assert.equal(clean({ cup: { run: 5, cups: 'x' } }).cup.run, null)
 })

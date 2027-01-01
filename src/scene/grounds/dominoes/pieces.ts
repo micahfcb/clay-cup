@@ -60,14 +60,7 @@ const same = (k: Colors) => k.a.every((x, i) => Math.abs(x - k.b[i]) < 0.02)
 /** Kit, frame and emblem. */
 function back(kit: Colors, fine: boolean): Mesh {
   const m = body(CREAM, fine), w = W * 0.84, d = D * 0.915, n = 5, per = fine ? 3 : 1, rows = fine ? 20 : 10
-  const color = (u: number, v: number): V3 => {
-    const e = Math.min(u * w, (1 - u) * w, v * d, (1 - v) * d); if (e < 0.05) return kit.pattern === 'plain' ? kit.mark : kit.trim
-    if (kit.pattern === 'stripes') { const i = Math.floor(u * n); return same(kit) ? (i === 2 ? kit.trim : kit.a) : i % 2 ? kit.b : kit.a }
-    if (kit.pattern === 'halves') return v < 0.5 ? kit.a : kit.b
-    if (kit.pattern === 'hoop') return Math.abs(v - 0.5) < 0.19 ? kit.b : kit.a
-    if (kit.pattern === 'sash') return Math.abs(v - 0.5 - (u - 0.5) * 0.5) < 0.14 ? kit.b : kit.a
-    return kit.a
-  }
+  const color = (u: number, v: number): V3 => (Math.min(u * w, (1 - u) * w, v * d, (1 - v) * d) < 0.05 ? (kit.pattern === 'plain' ? kit.mark : kit.trim) : kit.a)
   const us = [0, 0.06, ...Array.from({ length: n * per + 1 }, (_, i) => i / n / per).filter((u) => u > 0.07 && u < 0.93), 0.94, 1], vs = [0, 0.028, ...Array.from({ length: rows + 1 }, (_, i) => i / rows).filter((v) => v > 0.04 && v < 0.96), 0.972, 1]
   m.skin(0, 0, (u, v) => { const a = Math.min(Math.max(u, 0), 1), b = Math.min(Math.max(v, 0), 1), e = Math.min(a, 1 - a, (b * d) / w, ((1 - b) * d) / w); return [(u - 0.5) * w, TALL + 0.022 * Math.min(1, e / 0.03), (v - 0.5) * d] }, { us, vs, seams: true, look: (u, v) => ({ c: color(u, v), gloss: 0.5 }) })
   // A round badge with the emblem.

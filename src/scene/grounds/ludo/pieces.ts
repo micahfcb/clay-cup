@@ -1,16 +1,13 @@
-/** The pieces of ludo: runners in the kits of two to four clubs, and a die of clay. The models of the runners come from art/ludo-runners.mjs. */
+/** The pieces of ludo: pawns in the main colour of two to four clubs, and a die of clay. */
 import type { BufferGeometry } from 'three'
 import type { Seat } from '../../../contract.ts'
-import { asset } from '../../assets.ts'
-import { geometry, loadMeshes } from '../../geometry.ts'
+import { geometry } from '../../geometry.ts'
 import type { Body, Pieces } from '../../ground.ts'
 import type { Colors } from '../../kit.ts'
 import { ball, block, dim, linear, Mesh, type V3 } from '../../mesh.ts'
-import { paint } from '../chess/paint.ts'
-import { base, calm, FOOT_RADIUS } from './base.ts'
+import { PAWN, pawn } from './pawn.ts'
 
 export const DIE = 0.76
-const files = await loadMeshes(asset('models/ludo-runners.bin'))
 
 /** In the order of a real die: 1 and 6, 2 and 5, 3 and 4 lie across from each other. */
 const SPOTS: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }
@@ -30,13 +27,9 @@ const none = () => { const m = new Mesh(), a = m.point([0, 0, 0], [0, 1, 0], { c
 
 export const pieces: Pieces = {
   kinds: ['runner', ...[1, 2, 3, 4, 5, 6].map((n) => `dice${n}`)], careless: 0, facing: true,
-  body: (kind): Body => (kind === 'runner' ? { radius: FOOT_RADIUS, height: 1 } : { radius: DIE * 0.56, height: DIE }),
+  body: (kind): Body => (kind === 'runner' ? PAWN : { radius: DIE * 0.56, height: DIE }),
   model(kind, seat: Seat, kit: Colors, fine: number): BufferGeometry {
     if (kind !== 'runner') return geometry(seat ? none() : die(Number(kind.slice(4)), fine), true)
-    const light = fine < 0.8, m = base(seat, kit, !light)
-    // Skin and hair differ for each seat.
-    paint(m, files[seat * 2 + (light ? 1 : 0)], seat < 2 ? 'rook' : 'bishop', seat, kit)
-    // The file looks toward -z, and a model looks toward the camera.
-    return geometry(new Mesh().place(calm(m), [0, 0, 0], Math.PI), true)
+    return geometry(pawn(seat, kit, fine > 0.7), true)
   },
 }
