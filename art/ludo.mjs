@@ -6,7 +6,7 @@
  * In 3 and 4 red says what it is (see kit), green whose corner (each 60 apart), blue how bright. Run: node art/ludo.mjs [fast]
  */
 import { fileURLToPath } from 'node:url'
-import { DEEP, goalAt, lane, LUDO, onWay, SAFE, yard } from '../src/scene/grounds/ludo/layout.ts'
+import { DEEP, goalAt, lane, LUDO, onWay, SAFE, SIDE, yard } from '../src/scene/grounds/ludo/layout.ts'
 import { bake } from './lib/bake.mjs'
 import { save } from './lib/file.mjs'
 import { webp } from './lib/image.mjs'
@@ -48,7 +48,7 @@ note('path')
 /** A flat round thing: a line of [radius, height] from the edge to the middle. */
 const plate = (out, x, z, sides, line, look) => out.skin(sides, line.length - 1, (u, v) => { const a = u * TAU, t = Math.min(Math.max(v, 0), 1) * (line.length - 1), i = Math.min(Math.floor(t), line.length - 2), f = t - i, r = line[i][0] + (line[i + 1][0] - line[i][0]) * f; return [x + Math.cos(a) * r, line[i][1] + (line[i + 1][1] - line[i][1]) * f, z + Math.sin(a) * r * 1.06] }, { look: (_u, v) => look(v) })
 /** A dish for a waiting runner, in the clay of the path. */
-const dish = (x, z, y, c) => plate(shirts, x, z, 28, [[.47, y + .01], [.455, y + .036], [.42, y + .03], [.2, y + .028], [0, y + .028]], (v) => ({ ...kit(c, 4, v < .3 ? .8 : 1, .1), sky: v < .1 ? .5 : 1 }))
+const dish = (x, z, y, c, s) => plate(shirts, x, z, 28, [[.47 * s, y + .01], [.455 * s, y + .036], [.42 * s, y + .03], [.2 * s, y + .028], [0, y + .028]], (v) => ({ ...kit(c, 4, v < .3 ? .8 : 1, .1), sky: v < .1 ? .5 : 1 }))
 for (let c = 0; c < 4; c++) {
   for (let k = 0; k < 5; k++) { const [x, z] = lane(c, k); slab(shirts, mat(x, z, .45, .455 * DEEP), 6, 6, (_p, e) => kit(c, 0, e < .04 ? .62 : 1, .3)) }
   const [gx, gz] = goalAt(c), way = c < 2 ? -1 : 1
@@ -60,9 +60,9 @@ for (let c = 0; c < 4; c++) {
   const from = shirts.pos.length
   slab(shirts, (u, v) => { const p = onWay(c * 13 - .5 + .012 + u * .976), w = (v - .5) * 2 * wide; return [p.x + p.dz * w, p.z - p.dx * w * DEEP * (.866 + .134 * Math.abs(p.dx))] }, 8, 7, (_p, q) => kit(c, 1, q < .04 ? .62 : 1, .3), 0, true); for (let i = from; i < shirts.pos.length; i += 3) shirts.pos[i + 1] += .014
   // The home: a low slab with four dishes.
-  const spots = [0, 1, 2, 3].map((n) => yard(c, n)), x0 = Math.min(...spots.map((p) => p[0])) - .6, x1 = Math.max(...spots.map((p) => p[0])) + .6, z0h = Math.min(...spots.map((p) => p[1])) - .64, z1h = Math.max(...spots.map((p) => p[1])) + .64, top = LOW + LUDO.bench, start = shirts.pos.length
+  const s = c % 2 ? SIDE : 1, spots = [0, 1, 2, 3].map((n) => yard(c, n)), x0 = Math.min(...spots.map((p) => p[0])) - .6 * s, x1 = Math.max(...spots.map((p) => p[0])) + .6 * s, z0h = Math.min(...spots.map((p) => p[1])) - .64 * s, z1h = Math.max(...spots.map((p) => p[1])) + .64 * s, top = LOW + LUDO.bench, start = shirts.pos.length
   slab(shirts, mat((x0 + x1) / 2, (z0h + z1h) / 2, (x1 - x0) / 2, (z1h - z0h) / 2, .08), 9, 9, (_p, q) => kit(c, 0, q < .03 ? .62 : 1, .3)); for (let i = start; i < shirts.pos.length; i += 3) shirts.pos[i + 1] += top
-  for (const [x, z] of spots) dish(x, z, top - .002, c)
+  for (const [x, z] of spots) dish(x, z, top - .002, c, s)
 }
 note('kits')
 /* ---------- The mat for the die, and a low ring around each safe place ---------- */

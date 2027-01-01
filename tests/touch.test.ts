@@ -78,8 +78,25 @@ test('a drag plays where the piece is let go, also when it was taken by its head
   }
 })
 
-test('while the last pieces land, a tap on a piece counts and a tap on a target does not play', () => {
-  const t = table('chess', SCREENS[0]), slow = () => t.cast.line.add(0, 30, { run() {} }), pawn = t.where(52), ahead = t.where(44)
-  slow(); t.press(t.pixel(pawn.x, pawn.z)); assert.equal(t.held(), 52)
-  slow(); t.press(t.pixel(ahead.x, ahead.z)); assert.equal(t.moves(), 0); assert.equal(t.held(), 52)
+/** Something on the board still lands, for longer than any tap. */
+const landing = (t: ReturnType<typeof table>) => { t.cast.line.clear(); t.cast.line.add(0, 30, { run() {} }) }
+
+test('while the last pieces land, a tap on a piece lifts it and the next tap on a target plays', () => {
+  for (const screen of SCREENS) {
+    const t = table('chess', screen), pawn = t.where(52), ahead = t.where(44)
+    // Without a lifted piece a tap on the same target does nothing.
+    landing(t); t.press(t.pixel(ahead.x, ahead.z)); t.match.tap(null); assert.equal(t.moves(), 0)
+    landing(t); t.press(t.pixel(pawn.x, pawn.z)); assert.equal(t.held(), 52); assert.equal(t.moves(), 0)
+    // Far from every target and every piece that can move: it only hurries the picture, and the piece stays lifted.
+    landing(t); t.press(t.pixel(0, -1.5)); assert.equal(t.held(), 52); assert.equal(t.moves(), 0)
+    landing(t); t.press(t.pixel(ahead.x, ahead.z)); assert.equal(t.moves(), 1); assert.ok(t.match.view.last.includes(44))
+  }
+})
+
+test('while the last pieces land, one tap never plays a move either', () => {
+  for (const screen of SCREENS) for (const [id, opening] of BOARDS) {
+    const t = table(id, screen, opening as unknown as Cell[][]); let lifted = 0
+    for (let i = 0; i < 48; i++) for (let k = 0; k < 24; k++) { const at: Point = [((i + 0.5) / 48) * t.width, ((k + 0.5) / 24) * t.height]; landing(t); t.press(at); if (t.held() !== null) lifted++; assert.equal(t.moves(), 0, `${id} ${screen} ${at}`); t.match.tap(null) }
+    assert.ok(lifted > 30, `${id} ${screen}: ${lifted} lifted`)
+  }
 })

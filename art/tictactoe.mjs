@@ -34,9 +34,9 @@ part('yard', () => {
   const id = (i, j) => j * (nx + 1) + i; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ground.idx.push(id(i, j), id(i + 1, j + 1), id(i + 1, j), id(i, j), id(i, j + 1), id(i + 1, j + 1))
 })
 part('grid', () => {
-  for (const s of [-.5, .5]) for (const along of [0, 1]) { const points = Array.from({ length: 26 }, (_, i) => { const t = (i / 25 - .5) * 3.06, w = s + .018 * Math.sin(t * 2.2 + s * 9 + along * 2); return along ? [w, 0, t] : [t, 0, w] }); chalk(points, .058, '#f6f0e2', 'floor', 9) }
+  for (const s of [-.5, .5]) for (const along of [0, 1]) { const points = Array.from({ length: 26 }, (_, i) => { const t = (i / 25 - .5) * 3.06, w = s + .018 * Math.sin(t * 2.2 + s * 9 + along * 2); return along ? [w, 0, t] : [t, 0, w] }); chalk(points, .036, '#c9c5b6', 'floor', 8) }
   // Crumbs of chalk beside the lines.
-  for (let i = 0; i < 40; i++) { const s = rand() < .5 ? -.5 : .5, t = (rand() - .5) * 3, o = (rand() - .5) * .28; put(ball(.008 + rand() * .012, 3, clay('#f0eadb', .1)), rand() < .5 ? [s + o, .01, t] : [t, .01, s + o]) }
+  for (let i = 0; i < 16; i++) { const s = rand() < .5 ? -.5 : .5, t = (rand() - .5) * 3, o = (rand() - .5) * .28; put(ball(.008 + rand() * .012, 3, clay('#c9c5b6', .1)), rand() < .5 ? [s + o, .01, t] : [t, .01, s + o]) }
 })
 /* ---------- The wall: painted bricks below, warm plaster above ---------- */
 part('wall', () => {

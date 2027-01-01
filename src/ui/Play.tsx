@@ -18,7 +18,7 @@ function Plate({ v, seat }: { v: MatchView; seat: Seat }) {
   const s = v.seats[seat], on = v.mode !== 'over' && v.turn === seat, robot = s.player !== 'person', { main, second, ink, under } = field(s), count = score(v, seat), rival = (1 - seat) as Seat
   const what = !count ? '' : count.what === 'taken' ? `, ${count.n} taken` : `, ${count.n}${count.of ? ` of ${count.of}` : ''}`
   return (
-    <div className={`plate ${on ? 'is-on' : ''} ${on && robot ? 'is-thinking' : ''}`} role="group" aria-label={`${clubName(s.club)}${robot ? ', computer' : ''}${what}${on ? ', to move' : ''}`} aria-current={on || undefined} style={{ '--a': main, '--b': second, '--on-a': ink, '--under': under } as CSSProperties}>
+    <div className={`plate ${on ? 'is-on' : ''} ${on && robot ? 'is-thinking' : ''}`} role="group" aria-label={`${clubName(s.club)}${robot ? ', computer' : ''}${what}${on ? ', to move' : ''}`} aria-current={on || undefined} style={{ '--a': main, '--b': second, '--on-a': ink, '--under': under, '--long': Math.max(...clubName(s.club).split(' ').map((w) => w.length)) } as CSSProperties}>
       <div className="face">
         <span className="medal"><Picture of={face(v.game, s, seat)} size={200} />{robot && <Art name="robot" className="by" />}</span>
         <span className="name">{clubName(s.club)}</span>

@@ -62,7 +62,7 @@ All of these are optional members of `Ground`. A plain board of squares leaves t
 | `owner(piece)` | Seat whose colours a piece without a seat wears |
 | `spot(cell)` | Half size of the mark of this cell |
 | `lift` | How high a lifted piece goes, when the usual 0.62 hides what stands behind it |
-| `glow` | Strength of the glow around what can be touched, 1 without it |
+| `glow` | Strength of the glow around what can be touched, 1 without it. A number, or a function of the cell. Above 1 the piece also rises and shines |
 | `shines(cell)` | True where a piece covers the ring around its cell. The piece rises and glows in its place |
 | `sows` | Help shows one piece for each stop, and not one piece along the way |
 | `standing: { z, up }` | An upright board. Marks, touch, hand and arrows work on its front. It is never turned |

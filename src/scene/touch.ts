@@ -104,8 +104,10 @@ export function createTouch(camera: PerspectiveCamera, world: () => World | null
       const hit = touched(x, y)
       if (cast.line.busy || view.busy) {
         cast.rush(); wake(); if (view.lesson?.state === 'show') { press.rushed = true; match.tap(hit.cell); return }
-        // The last pieces still land, but it is the player's turn: a touch on what can move already counts. Anything else only hurries the picture.
-        if (view.busy || hit.cell === null || !view.from.includes(hit.cell) || targets().includes(hit.cell)) { press.rushed = true; return }
+        // The last pieces still land, but it is the player's turn: a touch on what can move already counts, and with a lifted piece also one on
+        // a target or close beside it. Only an earlier touch lifts a piece, so one tap still never plays. Anything else only hurries the picture.
+        const goes = (c: Cell | null) => view.held !== null && c !== own()?.cell && ((c !== null && targets().includes(c)) || (!!hit.p && beside(hit.p).length > 0))
+        if (view.busy || !((hit.cell !== null && view.from.includes(hit.cell)) || goes(hit.cell))) { press.rushed = true; return }
       }
       const cell = hit.cell, held = own(); press.cell = cell
       press.held = hit.p && held && reach(held, hit.p) < 0.5 ? held.cell : null; press.from = floorAt(x, y, w.ground.lift ?? LIFT)?.clone() ?? null

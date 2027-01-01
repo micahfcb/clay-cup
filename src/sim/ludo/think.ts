@@ -61,7 +61,7 @@ function playout(s: LudoState, me: number, plies: number): number {
 
 /** How often a level takes any runner, whether it sees danger, how badly it compares, and how many turns it tries out. */
 const STYLE = {
-  1: { slip: 0.6, care: 0, blur: 12, tries: 0 }, 2: { slip: 0.3, care: 0, blur: 6, tries: 0 },
+  1: { slip: 0.35, care: 0, blur: 12, tries: 0 }, 2: { slip: 0.3, care: 0.05, blur: 6, tries: 0 },
   3: { slip: 0.1, care: 1, blur: 4, tries: 0 }, 4: { slip: 0, care: 1, blur: 0, tries: 100 },
 }
 export function think(s: LudoState, level: Level, seed: number, until: () => boolean): LudoMove {

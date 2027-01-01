@@ -86,12 +86,15 @@ test('lessons', () => checkLessons(game))
 test('1,000 random games for each number of seats', () => {
   for (const seats of [2, 3, 4]) console.log(seats, randomGames(game, { longest: 4000, seats: [seats] }))
 })
-function duel(a: Level, b: Level, seats: number, games: number) {
+function duel(a: Level | 'random', b: Level, seats: number, games: number) {
   let won = 0
   for (let g = 0; g < games; g++) {
     const seat = (g % seats) as Seat, rnd = random(g)
     let s = game.start(Math.floor(g / seats), seats)
-    while (!game.result(s)) s = game.apply(s, game.think!(s, s.turn === seat ? a : b, Math.floor(rnd() * 2 ** 31), () => false))
+    while (!game.result(s)) {
+      const who = s.turn === seat ? a : b, all = game.moves(s)
+      s = game.apply(s, who === 'random' ? all[Math.floor(rnd() * all.length)] : game.think!(s, who, Math.floor(rnd() * 2 ** 31), () => false))
+    }
     if (game.result(s)!.winners[0] === seat) won++
   }
   return Math.round((won / games) * 100)
@@ -100,4 +103,9 @@ test('a higher level wins more often', () => {
   const two = duel(3, 1, 2, 400), four = duel(3, 1, 4, 400)
   console.log(`3 - 1: ${two}% with two seats, ${four}% with four`)
   assert.ok(two > 55 && four > 28)
+})
+test('random taps mostly lose against level 1, and level 2 is stronger at a full table too', () => {
+  const taps = duel('random', 1, 2, 3000), full = duel(2, 1, 4, 3000)
+  console.log(`random - 1: ${taps}% with two seats, 2 - 1: ${full}% with four`)
+  assert.ok(taps <= 38 && full > 27)
 })

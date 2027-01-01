@@ -17,7 +17,7 @@ export const pieces: Pieces = {
   kinds: ['ball', 'boots', 'point'], careless: 0,
   // A ball and the boots touch the yard in the middle only. A shade of their full size would show as a dark disc in front of them.
   body: (kind) => (kind === 'ball' ? { radius: YARD.ball, height: YARD.ball * 2, shade: 0.27 } : kind === 'boots' ? { radius: 0.44, height: 0.5, shade: 0.2 } : { radius: 0.2, height: 0.56 }),
-  model: (kind, seat, kit, fine) => geometry(kind === 'ball' ? football(YARD.ball, seat, kit, fine, { tilt: 1.66 }) : kind === 'boots' ? crossed(seat, kit, fine) : rosette(seat, kit, fine), true),
+  model: (kind, seat, kit, fine) => geometry(kind === 'ball' ? football(YARD.ball, seat, kit, fine, { tilt: 1.66 }) : kind === 'boots' ? crossed(kit, fine) : rosette(seat, kit, fine), true),
 }
 export async function open(shared: Shared): Promise<Ground> {
   const [meshes, baked] = await Promise.all([loadMeshes(asset('models/tictactoe.bin')), loadTexture('textures/tictactoe.webp', { sharp: 4, down: true })])

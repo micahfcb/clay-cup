@@ -9,7 +9,7 @@ export const CLUBS: Club[] = [
   { id: 'realmadrid', name: 'Real Madrid', short: 'RMA', emblem: 'lion', home: kit('plain', '#f3efe4', '#d9a93a', '#d9a93a'), away: kit('plain', '#3d3a86', '#d9a93a', '#f3efe4') },
   { id: 'atletico', name: 'Atlético Madrid', short: 'ATM', emblem: 'arrow', home: kit('stripes', '#c9252f', '#f1ece2', '#27407f'), away: kit('plain', '#dfeaf2', '#c9252f', '#27407f') },
   { id: 'mancity', name: 'Manchester City', short: 'MCI', emblem: 'umbrella', home: kit('plain', '#93cdf0', '#f4f1ea', '#1f3557'), away: kit('plain', '#22345c', '#7cbbe4', '#f4f1ea') },
-  { id: 'liverpool', name: 'Liverpool', short: 'LIV', emblem: 'shipwheel', home: kit('plain', '#c4161f', '#a10f18', '#f0dfae'), away: kit('halves', '#f0ece0', '#1f7f78', '#26262b') },
+  { id: 'liverpool', name: 'Liverpool', short: 'LIV', emblem: 'shipwheel', home: kit('plain', '#c4161f', '#a10f18', '#f0dfae'), away: kit('halves', '#edcf4b', '#1f7f78', '#26262b') },
   { id: 'arsenal', name: 'Arsenal', short: 'ARS', emblem: 'clock', home: kit('hoop', '#d8202b', '#f5f1e8', '#1f2f55'), away: kit('plain', '#edcf4b', '#1f2f55', '#1f2f55') },
   { id: 'bayern', name: 'Bayern', short: 'BAY', emblem: 'pretzel', home: kit('sash', '#cf1528', '#f4efe6', '#f4efe6'), away: kit('plain', '#f4efe6', '#cf1528', '#2b2a30') },
   { id: 'dortmund', name: 'Dortmund', short: 'DOR', emblem: 'bolt', home: kit('hoop', '#f4cf1d', '#1f1e1c', '#1f1e1c'), away: kit('plain', '#26252a', '#f4cf1d', '#f4cf1d') },

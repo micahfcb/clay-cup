@@ -1,13 +1,14 @@
 /**
- * Two football boots that lie crossed, with a plain button where they meet. Seen from above they make a clear X.
- * Both are one field of the main colour. An emblem would be too small to read during play; the rosettes show it.
+ * Two football boots that lie crossed. Seen from above they make a clear X.
+ * Both are one field of the main colour. The thin sole and the studs are far from it in lightness, so that a white boot has
+ * an edge beside white chalk. An emblem would be too small to read during play; the rosettes show it.
  * Each boot is one skin from toe to heel, with a sole, studs, laces and a collar. The base lies at y 0.
  */
 import type { Seat } from '../../../contract.ts'
 import { emblemAt } from '../../emblems.ts'
-import type { Colors } from '../../kit.ts'
+import { bright, type Colors } from '../../kit.ts'
 import { deeper } from '../four/ball.ts'
-import { ball, cross, dim, Mesh, tube, turned, type V3 } from '../../mesh.ts'
+import { ball, cross, dim, Mesh, mixed, tube, turned, type V3 } from '../../mesh.ts'
 
 const TAU = Math.PI * 2, LONG = 1
 /** A smooth line through [place, value] points. */
@@ -20,26 +21,26 @@ const bow = (x: number, k: number) => Math.sign(x) * Math.abs(x) ** k
 
 /** In its own space: x from toe to heel, y up, z to the side. */
 function boot(kit: Colors, fine: number): Mesh {
-  const m = new Mesh(), nu = fine > 0.7 ? 20 : 14, nv = fine > 0.7 ? 26 : 18, deep = deeper(kit.a)
+  const m = new Mesh(), nu = fine > 0.7 ? 20 : 14, nv = fine > 0.7 ? 26 : 18, deep: V3 = bright(kit.a) > 0.045 ? mixed(dim(kit.a, 0.09), dim(kit.trim, 0.12), 0.4) : mixed(kit.a, [0.8, 0.78, 0.72], 0.3), lace = mixed(kit.a, deep, 0.2)
   const at = (u: number, v: number): V3 => {
     const t = Math.min(Math.max(v, 0), 1), x = 0.5 - 0.5 * Math.cos(Math.PI * t), end = Math.sin(Math.PI * t) ** 0.42, a = u * TAU, c = (top(x) + low(x)) / 2, h = (top(x) - low(x)) / 2, y = bow(Math.sin(a), 0.85)
     return [x, c + y * h * (0.55 + 0.45 * end), bow(Math.cos(a), 0.85) * wide(x) * (t > 0.5 ? end ** 1.25 : end) * (1 - 0.22 * Math.max(y, 0) * (x > 0.4 ? 1 : 0.3))]
   }
   m.skin(nu, nv, at, { seams: true, look: () => ({ c: kit.a, gloss: 0.3 }), uv: (u, v) => [v * 1.5, u * 1.1] })
   // The sole stands out a little all around.
-  m.skin(nu, nv, (u, v) => { const t = Math.min(Math.max(v, 0), 1), x = 0.5 - 0.5 * Math.cos(Math.PI * t), end = Math.sin(Math.PI * t) ** 0.36, a = u * TAU; return [0.5 + (x - 0.5) * 1.03, low(x) + 0.012 + bow(Math.sin(a), 0.6) * 0.034 * (0.3 + 0.7 * end), bow(Math.cos(a), 0.7) * (wide(x) + 0.014) * end] }, { look: () => ({ c: deep, gloss: 0.55 }), uv: (u, v) => [v * 1.5, u] })
-  const stud = turned([[0.036, 0.02], [0.03, -0.055], [0.02, -0.066], [0, -0.068]], fine > 0.7 ? 10 : 7, { c: deep, gloss: 0.6 })
-  for (const x of [0.13, 0.29, 0.44, 0.78, 0.92]) for (const s of [-1, 1]) m.place(stud, [x, low(x) - 0.02, s * wide(x) * 0.5])
+  m.skin(nu, nv, (u, v) => { const t = Math.min(Math.max(v, 0), 1), x = 0.5 - 0.5 * Math.cos(Math.PI * t), end = Math.sin(Math.PI * t) ** 0.36, a = u * TAU; return [0.5 + (x - 0.5) * 1.03, low(x) + 0.012 + bow(Math.sin(a), 0.6) * 0.026 * (0.3 + 0.7 * end), bow(Math.cos(a), 0.7) * (wide(x) + 0.014) * end] }, { look: () => ({ c: deep, gloss: 0.55 }), uv: (u, v) => [v * 1.5, u] })
+  const stud = turned([[0.032, 0.02], [0.027, -0.035], [0.018, -0.045], [0, -0.047]], fine > 0.7 ? 10 : 7, { c: deep, gloss: 0.6 })
+  for (const x of [0.15, 0.36, 0.84]) for (const s of [-1, 1]) m.place(stud, [x, low(x) - 0.02, s * wide(x) * 0.5])
   // Collar, tongue and laces.
   m.add(tube(Array.from({ length: 15 }, (_, i): V3 => { const a = (i / 14) * TAU, x = 0.79 + Math.cos(a) * 0.135; return [x, top(x) + 0.004, Math.sin(a) * 0.066] }), 0.024, 6, { c: kit.a, gloss: 0.25 }, false))
   m.skin(12, 2, (u, v) => { const a = u * TAU, x = 0.79 + Math.cos(a) * 0.125 * (1 - v); return [x, top(x) + 0.016 - v * 0.004, Math.sin(a) * 0.06 * (1 - v)] }, { look: () => ({ c: dim(kit.a, 0.2), gloss: 0 }), uv: (u, v) => [u * 0.3, v * 0.2] })
   // A tab at the heel.
-  m.add(tube([[0.93, 0.325, 0], [0.97, 0.35, 0], [0.995, 0.32, 0], [0.985, 0.25, 0], [0.97, 0.2, 0]], 0.022, 6, { c: deep, gloss: 0.4 }))
-  for (let i = 0; i < 3; i++) { const x = 0.34 + i * 0.085, y = top(x), w = wide(x); m.add(tube([[x + 0.035, y - 0.075, w * 0.97], [x + 0.005, y - 0.012, w * 0.6], [x - 0.01, y + 0.014, 0], [x + 0.005, y - 0.012, -w * 0.6], [x + 0.035, y - 0.075, -w * 0.97]], 0.011, 5, { c: deep, gloss: 0.3 })) }
+  m.add(tube([[0.93, 0.325, 0], [0.97, 0.35, 0], [0.995, 0.32, 0], [0.985, 0.25, 0], [0.97, 0.2, 0]], 0.022, 6, { c: kit.a, gloss: 0.4 }))
+  for (let i = 0; i < 3; i++) { const x = 0.34 + i * 0.085, y = top(x), w = wide(x); m.add(tube([[x + 0.035, y - 0.075, w * 0.97], [x + 0.005, y - 0.012, w * 0.6], [x - 0.01, y + 0.014, 0], [x + 0.005, y - 0.012, -w * 0.6], [x + 0.035, y - 0.075, -w * 0.97]], 0.01, 5, { c: lace, gloss: 0.3 })) }
   return m
 }
 
-export function crossed(seat: Seat, kit: Colors, fine: number): Mesh {
+export function crossed(kit: Colors, fine: number): Mesh {
   const m = new Mesh(), one = boot(kit, fine), turn = 0.8
   for (const s of [-1, 1]) {
     // Side of the boot up, toe toward the camera, laces to the outside, so that the camera sees the uppers and not the soles.
@@ -47,14 +48,6 @@ export function crossed(seat: Seat, kit: Colors, fine: number): Mesh {
     const way = (p: V3): V3 => [x[0] * p[0] + up[0] * p[1] + z[0] * p[2], z[1] * p[2], x[2] * p[0] + up[2] * p[1] + z[2] * p[2]]
     m.add(one, (p) => { const q = way([(p[0] - 0.53) * LONG, (p[1] - 0.13) * LONG, p[2] * LONG]); return [q[0], q[1] + high - 0.1 * (q[2] + 0.1), q[2] - 0.04] }, way)
   }
-  // The button lies where they cross and looks at the camera.
-  const R = 0.105, edge = seat === 1 ? 8 : 0, lean = 0.42, nu = fine > 0.7 ? 40 : 24, C = Math.cos(lean), S = Math.sin(lean), coin = new Mesh()
-  const rim: [number, number, number][] = [[0.9, -0.05, 1], [1.06, 0, 1], [1.08, 0.035, 1], [1, 0.062, 1], [0.9, 0.058, 1], [0.85, 0.036, 2], [0.5, 0.04, 2], [0, 0.044, 2]], nv = rim.length - 1
-  coin.skin(nu, nv, (u, v) => { const t = Math.min(Math.max(v, 0), 1) * nv, i = Math.min(Math.floor(t), nv - 1), f = t - i, a = u * TAU, step = TAU / 8, k = edge ? Math.min(Math.cos(step / 2) / Math.cos((((a % step) + step) % step) - step / 2) * 1.05, 1.035) : 1, r = (rim[i][0] + (rim[i + 1][0] - rim[i][0]) * f) * R * k; return [Math.cos(a) * r, rim[i][1] + (rim[i + 1][1] - rim[i][1]) * f, Math.sin(a) * r] }, {
-    seams: true, part: (_u, v) => (rim[Math.min(Math.floor(v * nv), nv - 1)][2] - 1), look: () => ({ c: kit.a, gloss: 0.1 }), uv: (_u, _v, p) => [p[0] * 1.4 + 5, p[2] * 1.4],
-  })
-  const tip = (p: V3): V3 => [p[0], p[1] * C - p[2] * S, p[1] * S + p[2] * C]
-  m.add(coin, (p) => { const q = tip(p); return [q[0], q[1] + 0.385, q[2] - 0.05] }, tip)
   // Nothing may lie below the ground.
   let least = Infinity; for (let i = 1; i < m.pos.length; i += 3) least = Math.min(least, m.pos[i]); for (let i = 1; i < m.pos.length; i += 3) m.pos[i] -= least
   return m

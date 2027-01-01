@@ -223,7 +223,7 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .place.is-fresh .picture { animation: drop 620ms 200ms var(--back) backwards; }
 .place b { position: absolute; right: 14%; top: 24%; min-width: 5vh; height: 5vh; border-radius: 50%; display: grid; place-items: center; background: #92341b; color: var(--cream); font-size: 2.9vh; box-shadow: 0 .3vh .5vh rgb(25 8 12 / .5); }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 4vh; width: min(94vw, 156vh); }
-.foot .levels { width: 46vh; } .foot .level-name { margin-bottom: 0; }
+.foot .levels { width: max(46vh, 184px); } .foot .level .art { width: 100%; object-fit: contain; } .foot .level-name { margin-bottom: 0; }
 .looks-key { --h: 13vh; position: relative; isolation: isolate; display: flex; align-items: center; gap: 1.4vh; height: 13vh; padding: 0 2.6vh; }
 .looks-key::before { content: ""; position: absolute; z-index: -1; inset: -1.2vh; border: 5vh solid transparent; border-image: url("/ui/key.webp") 72 fill stretch; } .looks-key:active::before { border-image-source: url("/ui/key-down.webp"); }
 .looks-key .picture { width: 9vh; }
@@ -295,20 +295,21 @@ button, .slab, .cover, .boards, .curtain { pointer-events: auto; }
 .plate.is-thinking .by { animation: think 1.1s steps(10) infinite; }
 @keyframes nod { 30% { transform: translateY(-9%) scale(1.06); } }
 @keyframes think { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
-.plate .name { grid-area: name; line-height: 1; font-size: clamp(13px, 9.4cqw, 3.3vh); }
+/* `--long` is the length of the longest word, which has to fit beside the piece. */
+.plate .name { grid-area: name; line-height: 1; font-size: max(12px, min(9.4cqw, 3.3vh, (88cqw - 82cqh) / (var(--long) * .6))); }
 .face > .name:last-child { grid-row: 1 / 3; }
 .count { grid-area: count; display: flex; align-items: center; gap: .6vh; margin-bottom: 8cqh; line-height: .9; } .count .picture { height: 34cqh; filter: drop-shadow(0 0 .2vh #fff6e2) drop-shadow(0 0 .2vh #fff6e2); } .count b { font-size: max(4.4vh, 20px); animation: bump 420ms var(--back); }
 @keyframes bump { from { transform: scale(1.7); } }
-.goal { grid-area: count; display: flex; gap: .7vh; margin-bottom: 12cqh; } .goal i { width: max(2.5vh, 12px); aspect-ratio: 1; border-radius: 50%; background: rgb(20 8 20 / .34); box-shadow: inset 0 .25vh .4vh rgb(0 0 0 / .5); } .goal i.is-done { background: radial-gradient(circle at 35% 30%, #fff0b8, #f0b62f 60%, #a86f12); box-shadow: 0 0 0 .2vh #4a2a12; }
+.goal { grid-area: count; display: flex; gap: .7vh; margin-bottom: 12cqh; } .goal { --dot: max(2.5vh, 12px); } .goal i { width: var(--dot); aspect-ratio: 1; border-radius: 50%; background: rgb(20 8 20 / .34); box-shadow: inset 0 .25vh .4vh rgb(0 0 0 / .5); } .goal i.is-done { background: radial-gradient(circle at 35% 30%, #fff0b8, #f0b62f 60%, #a86f12); box-shadow: 0 0 0 .2vh #4a2a12; }
 /* Whoever has the ball plays */
 .turn { position: absolute; width: max(5.4vh, 26px); height: auto; bottom: -3.4vh; filter: drop-shadow(0 .5vh .4vh rgb(25 12 30 / .6)); animation: dribble 900ms infinite cubic-bezier(.3, 0, .7, 1); } .left .turn { right: -1.4vh; } .right .turn { left: -1.4vh; }
 @keyframes dribble { 0%, 100% { transform: none; } 50% { transform: translateY(-28%) rotate(40deg); } }
 /* Narrow plates: the piece and the number on top, the name below */
 @container (max-width: 175px) {
   .face { grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); grid-template-areas: "medal count" "name name"; padding: 4cqh 3cqw 7cqh; row-gap: 3cqh; }
-  .medal { height: 52cqh; margin-left: 4cqw; } .face > .medal:nth-last-child(2) { grid-column: 1 / 3; justify-self: center; margin: 0; }
+  .medal { height: 52cqh; max-height: 100%; margin-left: 4cqw; } .face > .medal:nth-last-child(2) { grid-column: 1 / 3; justify-self: center; margin: 0; }
   .plate .name { text-align: center; font-size: clamp(12px, 13cqw, 2.7vh); } .face > .name:last-child { grid-area: name; }
-  .count, .goal { margin: 0; justify-self: center; } .goal { flex-wrap: wrap; justify-content: center; gap: .5vh; max-width: 6.4vh; } .count .picture { height: 30cqh; }
+  .count, .goal { margin: 0; justify-self: center; } .goal { --dot: min(max(2.5vh, 12px), 19cqh); flex-wrap: wrap; justify-content: center; gap: 2px .5vh; width: calc(var(--dot) * 2 + .5vh + 1px); } .count .picture { height: 30cqh; }
 }
 .whistles { display: flex; }
 .bar .whistles .art { height: calc(var(--h) * .34); margin-right: calc(var(--h) * -.04); }

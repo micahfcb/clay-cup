@@ -7,7 +7,7 @@ import type { Ground, Pose, Shared } from '../../ground.ts'
 import type { Colors } from '../../kit.ts'
 import { linear, mixed, type V3 } from '../../mesh.ts'
 import { clay, type Light } from '../../shade.ts'
-import { DEEP, goalAt, GOALS, LUDO, onWay, place, yard } from './layout.ts'
+import { DEEP, goalAt, GOALS, LUDO, onWay, place, SIDE, yard } from './layout.ts'
 import { pieces } from './pieces.ts'
 
 export { pieces }
@@ -51,13 +51,15 @@ export async function open(shared: Shared): Promise<Ground> {
   const meet = (all: readonly Piece[]) => { if (all !== known) { known = all; stands = new Set(all.map((p) => p.cell)) } }
   return {
     id: 'ludo', root, light, baked, field: LUDO.field, floors: [floor], pieces, size: 0.47, full: 4, cells: CELLS,
-    frame: { half: LUDO.half, top: 0.12, pitch: LUDO.pitch, fill: 0.966, angle: 11, shift: -0.004 }, focus: [0, 0, 8.4, 15],
+    frame: { half: LUDO.half, top: 0.12, pitch: LUDO.pitch, fill: 0.915, angle: 11, shift: -0.004 }, focus: [0, 0, 8.4, 15],
     at: (cell, out) => { const p = place(cell); return out.set(p[0], cell >= 100 && cell < 200 ? BENCH : p[1], p[2]) },
+    // When a person may roll, the die is the clearest thing on the screen. At all other times it is quiet.
+    glow: (cell) => (cell === 200 ? 2.4 : 1),
     spot: (cell) => (cell === 200 ? 0.66 : cell < 100 && cell % 10 === 5 && cell >= 60 ? 0.72 : stands.has(cell) ? 0.63 : 0.47),
     pose(p: Piece, all: readonly Piece[], out: Pose) {
       meet(all); const at = place(p.cell); out.pos.set(...at)
       if (p.cell === 200) { out.yaw = 0.22 + (way < 0 ? Math.PI : 0); return }
-      if (p.cell >= 100) { out.pos.y = BENCH; const c = Math.floor((p.cell - 100) / 10); out.yaw = c === 1 ? facing(1, 0.3) : c === 3 ? facing(-1, 0.3) : (p.cell % 2 ? 0.25 : -0.25) + (way < 0 ? Math.PI : 0); return }
+      if (p.cell >= 100) { out.pos.y = BENCH; const c = Math.floor((p.cell - 100) / 10); if (c % 2) out.size = SIDE; out.yaw = c === 1 ? facing(1, 0.3) : c === 3 ? facing(-1, 0.3) : (p.cell % 2 ? 0.25 : -0.25) + (way < 0 ? Math.PI : 0); return }
       const corner = Math.floor(p.cell / 10) - 6, home = p.cell >= 60 && p.cell % 10 === 5
       if (home) { const [x, z] = goalAt(corner), g = GOALS[p.id % 4]; out.pos.set(x + g[0], 0, z + g[1]); out.yaw = g[0] * 0.8 + (way < 0 ? Math.PI : 0); out.size = 0.74; return }
       if (p.cell < 52) { const w = onWay(p.cell); out.yaw = facing(w.dx, w.dz) } else out.yaw = facing(0, corner < 2 ? -1 : 1)

@@ -19,15 +19,27 @@ export const contrast = (x: Kit, y: Kit) => Math.abs(lab(x.a)[0] - lab(y.a)[0])
 export const ENOUGH = 0.26
 const worn = (s: Side) => club(s.club)[s.away ? 'away' : 'home']
 
-/** The first side keeps its home kit. Two sides are always one light and one dark. Three or four are as far apart as their kits allow. */
+/** Two sides are always one light and one dark, and the first keeps its home kit. Three or four are as far apart as their kits allow. */
 export function dress(clubs: string[]): Side[] {
+  if (clubs.length > 2) return dressMany(clubs)
   const sides: Side[] = []
   for (const id of clubs) {
-    const score = (away: boolean) => Math.min(9, ...sides.map((s) => { const k = club(id)[away ? 'away' : 'home'], l = contrast(k, worn(s)); return clubs.length === 2 ? Math.min(l, ENOUGH) : apart(k, worn(s)) }))
-    const same = sides.some((s) => s.club === id), home = score(false), enough = clubs.length === 2 ? ENOUGH : 0.18
-    sides.push({ club: id, away: same || (home < enough && score(true) > home) })
+    const score = (away: boolean) => Math.min(9, ...sides.map((s) => Math.min(contrast(club(id)[away ? 'away' : 'home'], worn(s)), ENOUGH)))
+    const same = sides.some((s) => s.club === id), home = score(false)
+    sides.push({ club: id, away: same || (home < ENOUGH && score(true) > home) })
   }
   return sides
+}
+/** The two sides that are hardest to tell apart. */
+export const closest = (sides: Side[]) => Math.min(...sides.flatMap((s, i) => sides.slice(i + 1).map((t) => apart(worn(s), worn(t)))))
+/** Tries every mix of home and away kits. The mix whose closest pair is furthest apart wins, and on a tie the one with more home kits. */
+function dressMany(clubs: string[]): Side[] {
+  const mixes = Array.from({ length: 2 ** clubs.length }, (_, n) => {
+    const sides = clubs.map((id, i) => ({ club: id, away: !!(n & (1 << i)) }))
+    // Teams of one club in the same kit count first, because nothing else tells them apart.
+    return { sides, twins: sides.length - new Set(sides.map((s) => s.club + s.away)).size, gap: closest(sides), homes: sides.filter((s) => !s.away).length }
+  })
+  return mixes.reduce((best, m) => (m.twins - best.twins || best.gap - m.gap || best.homes - m.homes) < 0 ? m : best).sides
 }
 /** The plate of a side during play: a field of its main colour, and a colour for the words on it. */
 export function field(side: Side): { main: string; second: string; ink: string; /** Behind the small piece, light under a dark side and dark under a light one. */ under: string } {

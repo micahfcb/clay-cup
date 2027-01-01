@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CLUBS } from '../src/clubs.ts'
-import { apart, contrast, dress } from '../src/ui/kits.ts'
+import { apart, closest, contrast, dress } from '../src/ui/kits.ts'
 import { clean } from '../src/ui/memory.ts'
 import { LINES } from '../src/ui/lines.ts'
 import { score } from '../src/ui/score.ts'
@@ -57,4 +57,14 @@ test('the plates count what the board shows', async () => {
 test('a cup run survives the memory, and a damaged one does no harm', () => {
   const cup = start(clean({}).cup, 'liverpool', 2, GAMES, 7), m = clean(JSON.parse(JSON.stringify({ cup, inCup: true })))
   assert.deepEqual(m.cup, cup); assert.equal(m.inCup, true); assert.equal(clean({ cup: { run: 5, cups: 'x' } }).cup.run, null)
+})
+
+test('three or four teams can be told apart', () => {
+  const ids = CLUBS.map((c) => c.id), pick = (n: number, from = 0): string[][] => (n ? ids.slice(from).flatMap((id, i) => pick(n - 1, from + i + 1).map((rest) => [id, ...rest])) : [[]])
+  for (const [n, most, least] of [[3, 1, 0.085], [4, 14, 0.07]]) {
+    const all = pick(n).map((l) => ({ who: l.join(' '), gap: closest(dress(l)) })), close = all.filter((x) => x.gap < 0.1), list = close.map((x) => `${x.who} ${x.gap.toFixed(3)}`).join(', ')
+    assert.ok(close.length <= most, `${close.length} of ${all.length}: ${list}`); assert.ok(all.every((x) => x.gap >= least), list)
+  }
+  // One club twice wears both kits, also among four.
+  for (const id of ids) for (const other of ids) if (id !== other) { const s = dress([id, other, id, other]); assert.notEqual(s[0].away, s[2].away); assert.notEqual(s[1].away, s[3].away) }
 })
